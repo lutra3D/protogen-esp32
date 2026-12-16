@@ -34,14 +34,6 @@ constexpr uint8_t FAN_PWM_RESOLUTION = 8;
 #define EAR_FULL_CIRCLE_MATRIX 0
 #endif
 
-#if EAR_FULL_CIRCLE_MATRIX
-#include "Graphics/FullCircleMatrixDisplay.hpp"
-static const FullCircleMatrixDisplay earDisplay{};
-#else
-#include "Graphics/HollowCircleDisplay.hpp"
-static const HollowCircleDisplay earDisplay(32, 61.0f);
-#endif
-
 constexpr uint8_t DATA_PIN_EARS = 27;
 
 constexpr uint8_t PIN_SDA = 21;
