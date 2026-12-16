@@ -8,12 +8,13 @@
 #include "Capabilities/CapabilityManager.hpp"
 
 #include <Arduino.h>
+#include <string>
 
 class BLEController 
 {
     public:
         BLEController(EmotionState &emotionState, CapabilityManager &capabilityManager, EarController &earController);
-        bool begin();
+        bool begin(const std::string &deviceName);
         void update();
     private:
         BLEServer *pServer = NULL;

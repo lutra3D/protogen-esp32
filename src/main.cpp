@@ -84,7 +84,7 @@ void setup() {
 
   displayManager.begin();
 
-  if(!bleController.begin()) {
+  if(!bleController.begin(BLE_NAME)) {
       Serial.println(F("[E] An Error has occurred while starting BLE!"));
     }
 

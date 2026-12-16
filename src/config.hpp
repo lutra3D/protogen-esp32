@@ -3,6 +3,9 @@
 
 #include <Arduino.h>
 
+// Bluetooth LE configuration
+constexpr char BLE_NAME[] = "Proto";
+
 // Wi-Fi configuration
 const char *WIFI_NAME = "Proto";
 const char *WIFI_PASS = "Test123456!";

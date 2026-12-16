@@ -144,11 +144,10 @@ BLEController::BLEController(EmotionState &emotionState, CapabilityManager &capa
 {
 }
 
-bool BLEController::begin()
+bool BLEController::begin(const std::string &deviceName)
 {
     auto emotions = emotionState_.getEmotionDefinitions();
-    std::string stdStr("Proto", 5);
-    BLEDevice::init(stdStr);
+    BLEDevice::init(deviceName);
     NimBLEDevice::setPower(ESP_PWR_LVL_P9);
 
     pServer = BLEDevice::createServer();
@@ -172,7 +171,7 @@ bool BLEController::begin()
     }
 
     pAdvertising = NimBLEDevice::getAdvertising();
-    pAdvertising->setName(stdStr);
+    pAdvertising->setName(deviceName);
     pAdvertising->addServiceUUID(BLEUUID(pService->getUUID()));
     pAdvertising->enableScanResponse(true);
     if (!pAdvertising->start(0))
