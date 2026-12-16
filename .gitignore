@@ -4,3 +4,4 @@
 .vscode/launch.json
 .vscode/ipch
 /.vs
+src/config.L2.hpp
