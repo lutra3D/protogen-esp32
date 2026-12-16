@@ -27,9 +27,17 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #error "No valid face display configuration found. Please define either Neopixel or HUB75 display parameters in config.hpp."
 #endif
 
+#if EAR_FULL_CIRCLE_MATRIX
+#include "Graphics/FullCircleMatrixDisplay.hpp"
+static const FullCircleMatrixDisplay earDisplay{};
+#else
+#include "Graphics/HollowCircleDisplay.hpp"
+static const HollowCircleDisplay earDisplay(EAR_RING_LED_COUNT, EAR_RING_RADIUS);
+#endif
+
 EmotionState emotionState;
 FanController fanController(FAN_PWM_PIN, FAN_PWM_CHANNEL, FAN_PWM_FREQUENCY, FAN_PWM_RESOLUTION);
-EarController earController(LEDS_PER_DISPLAY, DATA_PIN_EARS, ledBrightnessController);
+EarController earController(earDisplay, DATA_PIN_EARS, ledBrightnessController);
 TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);
 FileManager fileManager;

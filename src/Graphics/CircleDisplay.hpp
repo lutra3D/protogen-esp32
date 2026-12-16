@@ -1,23 +1,20 @@
 #ifndef CIRCLE_DISPLAY_HPP
 #define CIRCLE_DISPLAY_HPP
 
+#include <stdint.h>
+
 struct RasterPoint
 {
   float x;
   float y;
 };
 
-
 class CircleDisplay
 {
 public:
-    CircleDisplay(int ledsPerCircle, float radius);
-    RasterPoint getRasterPoint(int index, int length) const;
-private:
-    const int ledsPerCircle;
-    const float radius;
-
-    RasterPoint getLocalCirclePoint(int ledIndex) const;
+  virtual ~CircleDisplay() = default;
+  virtual uint16_t getLedCount() const = 0;
+  virtual RasterPoint getRasterPoint(int index, int length) const = 0;
 };
 
 #endif // CIRCLE_DISPLAY_HPP

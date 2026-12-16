@@ -1,10 +1,10 @@
 #include "EarController.hpp"
 
-EarController::EarController(uint16_t ledCount, uint8_t dataPin, LedBrightnessController &brightnessController)
-    : ledCount_(ledCount),
-      earLeds_(ledCount, dataPin, NEO_GRB + NEO_KHZ800),
+EarController::EarController(const CircleDisplay &display, uint8_t dataPin, LedBrightnessController &brightnessController)
+    : ledCount_(display.getLedCount()),
+      earLeds_(ledCount_, dataPin, NEO_GRB + NEO_KHZ800),
       ear_(),
-      display_(ledCount, 61.0f),
+      display_(display),
       brightnessController_(brightnessController)
       { }
 

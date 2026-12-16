@@ -29,7 +29,15 @@ constexpr uint32_t FAN_PWM_FREQUENCY = 25000;
 constexpr uint8_t FAN_PWM_RESOLUTION = 8;
 
 // Ear LED configuration
-constexpr uint16_t LEDS_PER_DISPLAY = 32;
+// Set to 1 for the 80-LED 10x10 circle with serpentine rows.
+#ifndef EAR_FULL_CIRCLE_MATRIX
+#define EAR_FULL_CIRCLE_MATRIX 0
+#endif
+
+// Hollow circle geometry.
+constexpr uint16_t EAR_RING_LED_COUNT = 32;
+constexpr float EAR_RING_RADIUS = 61.0f;
+
 constexpr uint8_t DATA_PIN_EARS = 27;
 
 constexpr uint8_t PIN_SDA = 21;
