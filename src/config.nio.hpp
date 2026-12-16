@@ -34,6 +34,10 @@ constexpr uint8_t FAN_PWM_RESOLUTION = 8;
 #define EAR_FULL_CIRCLE_MATRIX 0
 #endif
 
+// Hollow circle geometry.
+constexpr uint16_t EAR_RING_LED_COUNT = 32;
+constexpr float EAR_RING_RADIUS = 61.0f;
+
 constexpr uint8_t DATA_PIN_EARS = 27;
 
 constexpr uint8_t PIN_SDA = 21;

@@ -32,7 +32,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 static const FullCircleMatrixDisplay earDisplay{};
 #else
 #include "Graphics/HollowCircleDisplay.hpp"
-static const HollowCircleDisplay earDisplay(32, 61.0f);
+static const HollowCircleDisplay earDisplay(EAR_RING_LED_COUNT, EAR_RING_RADIUS);
 #endif
 
 EmotionState emotionState;
