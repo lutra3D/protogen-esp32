@@ -36,14 +36,15 @@ public:
     pixels_.setBrightness(brightness);
     if (ear.getColorMode() == ColorMode::Gradient)
     {
-      ear.getGradient().rasterize(*layout_, [this](uint16_t index, Color color)
+      const auto &gradient = ear.getGradient();
+      for (uint16_t offset = 0; offset < totalLeds_; offset += ledsPerPanel_)
       {
-        const uint32_t pixel = encode(color);
-        for (uint16_t offset = 0; offset < totalLeds_; offset += ledsPerPanel_)
+        for (uint16_t index = 0; index < ledsPerPanel_; ++index)
         {
-          pixels_.setPixelColor(offset + index, pixel);
+          const Color color = gradient.rasterize(index, ledsPerPanel_, *layout_);
+          pixels_.setPixelColor(offset + index, encode(color));
         }
-      });
+      }
     }
     else
     {

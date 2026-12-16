@@ -45,17 +45,11 @@ bool Gradient::setFromHex(
   return true;
 }
 
-void Gradient::rasterize(const RasterDisplay &display, const std::function<void(uint16_t, Color)> &writePixel) const
+Color Gradient::rasterize(int index, int length, const RasterDisplay &display) const
 {
-  const uint16_t length = display.getLedCount();
-  if (length == 0)
+  if (length <= 1)
   {
-    return;
-  }
-  if (length == 1)
-  {
-    writePixel(0, from);
-    return;
+    return from;
   }
 
   float normalizedDirectionX = cosf(angle);
@@ -72,17 +66,17 @@ void Gradient::rasterize(const RasterDisplay &display, const std::function<void(
     normalizedDirectionY /= directionLength;
   }
 
-  const auto project = [&](uint16_t index)
+  const auto project = [&](int ledIndex)
   {
-    const RasterPoint point = display.getRasterPoint(index, length);
+    const RasterPoint point = display.getRasterPoint(ledIndex, length);
     return (point.x * normalizedDirectionX) + (point.y * normalizedDirectionY);
   };
 
   float minProjection = project(0);
   float maxProjection = minProjection;
-  for (uint16_t index = 1; index < length; ++index)
+  for (int ledIndex = 1; ledIndex < length; ++ledIndex)
   {
-    const float projection = project(index);
+    const float projection = project(ledIndex);
     if (projection < minProjection)
     {
       minProjection = projection;
@@ -94,13 +88,10 @@ void Gradient::rasterize(const RasterDisplay &display, const std::function<void(
   }
 
   const float projectionRange = maxProjection - minProjection;
-  for (uint16_t index = 0; index < length; ++index)
-  {
-    const float position = projectionRange > 0.0f
-                               ? (project(index) - minProjection) / projectionRange
-                               : 0.0f;
-    writePixel(index, blendAt(clampUnit(position)));
-  }
+  const float position = projectionRange > 0.0f
+                             ? (project(index) - minProjection) / projectionRange
+                             : 0.0f;
+  return blendAt(clampUnit(position));
 }
 
 Color Gradient::blendAt(float position) const

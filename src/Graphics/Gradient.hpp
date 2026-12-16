@@ -2,7 +2,6 @@
 #define GRADIENT_HPP
 
 #include <ArduinoJson.h>
-#include <functional>
 
 #include "Color.hpp"
 #include "RasterDisplay.hpp"
@@ -18,7 +17,7 @@ public:
   explicit Gradient();
   Gradient(const Color &from, const Color &to, float angle, float midpoint);
   bool setFromHex(const String &fromHex, const String &toHex, float angle, float midpoint);
-  void rasterize(const RasterDisplay &display, const std::function<void(uint16_t, Color)> &writePixel) const;
+  Color rasterize(int index, int length, const RasterDisplay &display) const;
   void serialize(JsonVariant gradientJson) const;
   bool deserialize(const JsonObject &obj, String &error);
 
