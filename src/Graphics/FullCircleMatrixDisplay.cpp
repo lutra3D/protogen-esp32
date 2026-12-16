@@ -2,11 +2,6 @@
 
 constexpr int FullCircleMatrixDisplay::rowStart[];
 
-uint16_t FullCircleMatrixDisplay::getLedCount() const
-{
-  return ledCount;
-}
-
 RasterPoint FullCircleMatrixDisplay::getRasterPoint(int index, int length) const
 {
   if (length <= 0 || length % ledCount != 0)

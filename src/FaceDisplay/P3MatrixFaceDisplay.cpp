@@ -31,7 +31,7 @@ bool P3MatrixFaceDisplay::begin()
 {
     Serial.println("[I] Initializing P3MatrixFaceDisplay...");
     HUB75_I2S_CFG mxconfig(panelResX_, panelResY_, panelChainLength_);
-    mxconfig.gpio.e = 18;
+    mxconfig.gpio.e = addressEPin;
     mxconfig.clkphase = false;
 
     display_ = new MatrixPanel_I2S_DMA(mxconfig);

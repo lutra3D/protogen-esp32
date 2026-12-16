@@ -1,5 +1,5 @@
-#ifndef CIRCLE_DISPLAY_HPP
-#define CIRCLE_DISPLAY_HPP
+#ifndef RASTER_DISPLAY_HPP
+#define RASTER_DISPLAY_HPP
 
 #include <stdint.h>
 
@@ -9,12 +9,12 @@ struct RasterPoint
   float y;
 };
 
-class CircleDisplay
+class RasterDisplay
 {
 public:
-  virtual ~CircleDisplay() = default;
+  virtual ~RasterDisplay() = default;
   virtual uint16_t getLedCount() const = 0;
   virtual RasterPoint getRasterPoint(int index, int length) const = 0;
 };
 
-#endif // CIRCLE_DISPLAY_HPP
+#endif // RASTER_DISPLAY_HPP

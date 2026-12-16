@@ -45,11 +45,17 @@ bool Gradient::setFromHex(
   return true;
 }
 
-Color Gradient::rasterize(int index, int length, const CircleDisplay &display) const
+void Gradient::rasterize(const RasterDisplay &display, const std::function<void(uint16_t, Color)> &writePixel) const
 {
-  if (length <= 1)
+  const uint16_t length = display.getLedCount();
+  if (length == 0)
   {
-    return from;
+    return;
+  }
+  if (length == 1)
+  {
+    writePixel(0, from);
+    return;
   }
 
   float normalizedDirectionX = cosf(angle);
@@ -66,23 +72,17 @@ Color Gradient::rasterize(int index, int length, const CircleDisplay &display) c
     normalizedDirectionY /= directionLength;
   }
 
-  const RasterPoint currentPoint = display.getRasterPoint(index, length);
-
-  float minProjection = 0.0f;
-  float maxProjection = 0.0f;
-  bool firstPoint = true;
-  for (int ledIndex = 0; ledIndex < length; ++ledIndex)
+  const auto project = [&](uint16_t index)
   {
-    const RasterPoint point = display.getRasterPoint(ledIndex, length);
-    const float projection = (point.x * normalizedDirectionX) + (point.y * normalizedDirectionY);
-    if (firstPoint)
-    {
-      minProjection = projection;
-      maxProjection = projection;
-      firstPoint = false;
-      continue;
-    }
+    const RasterPoint point = display.getRasterPoint(index, length);
+    return (point.x * normalizedDirectionX) + (point.y * normalizedDirectionY);
+  };
 
+  float minProjection = project(0);
+  float maxProjection = minProjection;
+  for (uint16_t index = 1; index < length; ++index)
+  {
+    const float projection = project(index);
     if (projection < minProjection)
     {
       minProjection = projection;
@@ -93,13 +93,18 @@ Color Gradient::rasterize(int index, int length, const CircleDisplay &display) c
     }
   }
 
-  const float currentProjection = (currentPoint.x * normalizedDirectionX) + (currentPoint.y * normalizedDirectionY);
   const float projectionRange = maxProjection - minProjection;
-  float position = projectionRange > 0.0f
-                       ? (currentProjection - minProjection) / projectionRange
-                       : 0.0f;
-  position = clampUnit(position);
+  for (uint16_t index = 0; index < length; ++index)
+  {
+    const float position = projectionRange > 0.0f
+                               ? (project(index) - minProjection) / projectionRange
+                               : 0.0f;
+    writePixel(index, blendAt(clampUnit(position)));
+  }
+}
 
+Color Gradient::blendAt(float position) const
+{
   const float adjustedMidpoint = midpoint <= 0.0f
                                      ? 0.0001f
                                      : midpoint >= 1.0f
@@ -120,10 +125,7 @@ Color Gradient::rasterize(int index, int length, const CircleDisplay &display) c
   const uint8_t green = interpolateComponent(from.getGreen(), to.getGreen(), blend);
   const uint8_t blue = interpolateComponent(from.getBlue(), to.getBlue(), blend);
 
-  //Serial.print("Rasterizing LED "+String(red)+","+String(green)+","+String(blue)+" at position "+String(position)+" with blend "+String(blend)+", nx="+String(normalizedDirectionX)+", ny="+String(normalizedDirectionY)+"\n");
-
-  Color color(red, green, blue);
-  return color;
+  return Color(red, green, blue);
 }
 
 void Gradient::serialize(JsonVariant gradientJson) const

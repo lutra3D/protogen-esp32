@@ -6,6 +6,8 @@
 class P3MatrixFaceDisplay : public GifFaceDisplay
 {
 public:
+  static constexpr uint8_t addressEPin = 18;
+
   P3MatrixFaceDisplay(int panelResX, int panelResY, int panelChainLength);
   ~P3MatrixFaceDisplay() override;
   bool begin() override;

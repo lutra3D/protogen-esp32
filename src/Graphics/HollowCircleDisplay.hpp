@@ -1,9 +1,9 @@
 #ifndef HOLLOW_CIRCLE_DISPLAY_HPP
 #define HOLLOW_CIRCLE_DISPLAY_HPP
 
-#include "CircleDisplay.hpp"
+#include "RasterDisplay.hpp"
 
-class HollowCircleDisplay final : public CircleDisplay
+class HollowCircleDisplay final : public RasterDisplay
 {
 public:
   HollowCircleDisplay(uint16_t ledsPerCircle, float radius);

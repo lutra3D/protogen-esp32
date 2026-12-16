@@ -7,8 +7,8 @@
 constexpr char BLE_NAME[] = "Proto";
 
 // Wi-Fi configuration
-const char *WIFI_NAME = "Proto";
-const char *WIFI_PASS = "Test123456!";
+constexpr char WIFI_NAME[] = "Proto";
+constexpr char WIFI_PASS[] = "Test123456!";
 
 // HUB75 P3 Display configuration
 #define PANEL_RES_X 64
@@ -29,6 +29,8 @@ constexpr uint32_t FAN_PWM_FREQUENCY = 25000;
 constexpr uint8_t FAN_PWM_RESOLUTION = 8;
 
 // Ear LED configuration
+// Define Display_1 through Display_4 here for separate NeoPixel outputs (see README).
+// The following settings apply when no numbered display is configured.
 // Set to 1 for the 80-LED 10x10 circle with serpentine rows.
 #ifndef EAR_FULL_CIRCLE_MATRIX
 #define EAR_FULL_CIRCLE_MATRIX 0

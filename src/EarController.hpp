@@ -1,18 +1,25 @@
 #ifndef EAR_CONTROLLER_HPP
 #define EAR_CONTROLLER_HPP
 
-#include <Adafruit_NeoPixel.h>
-#include <Arduino.h>
+#include <memory>
+#include <mutex>
+#include <vector>
 
-#include "Graphics/CircleDisplay.hpp"
+#include "Graphics/RasterDisplay.hpp"
 #include "LedBrightnessController.hpp"
 #include "Model/Ear.hpp"
 #include "Model/EmotionDefinition.hpp"
 
 class EarController {
 public:
-  EarController(const CircleDisplay &display, uint8_t dataPin, LedBrightnessController &brightnessController);
+  // The NeoPixel library stores the RGB buffer's byte count in a uint16_t.
+  static constexpr uint16_t maxLedsPerOutput = UINT16_MAX / 3;
 
+  explicit EarController(LedBrightnessController &brightnessController);
+  ~EarController();
+
+  bool addDisplay(std::unique_ptr<const RasterDisplay> display, uint8_t dataPin,
+                  uint16_t chainLength, const char *name);
   bool begin();
   void setColor(Color color);
   void setGradient(Gradient gradient);
@@ -21,10 +28,11 @@ public:
   void update();
 
 private:
-  const uint16_t ledCount_;
-  Adafruit_NeoPixel earLeds_;
+  class DisplayOutput;
+
+  std::vector<std::unique_ptr<DisplayOutput>> displays_;
+  std::mutex earMutex_;
   Ear ear_;
-  const CircleDisplay &display_;
   LedBrightnessController &brightnessController_;
 };
 
