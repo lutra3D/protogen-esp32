@@ -17,7 +17,7 @@ public:
   explicit Gradient();
   Gradient(const Color &from, const Color &to, float angle, float midpoint);
   bool setFromHex(const String &fromHex, const String &toHex, float angle, float midpoint);
-  Color rasterize(int index, int length, CircleDisplay display) const;
+  Color rasterize(int index, int length, const CircleDisplay &display) const;
   void serialize(JsonVariant gradientJson) const;
   bool deserialize(const JsonObject &obj, String &error);
 

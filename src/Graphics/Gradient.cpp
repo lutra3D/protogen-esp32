@@ -45,7 +45,7 @@ bool Gradient::setFromHex(
   return true;
 }
 
-Color Gradient::rasterize(int index, int length, CircleDisplay display) const
+Color Gradient::rasterize(int index, int length, const CircleDisplay &display) const
 {
   if (length <= 1)
   {
