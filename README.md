@@ -52,6 +52,7 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 #define Fan3_Address 0x2F
 #define Fan3_Frequency 500
 #define Fan3_DriveMode I2C_PUSH_PULL
+// #define Fan3_MinDuty 140 // Example only. Use a minimum measured for your fan.
 ```
 
 The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 variant uses `0x2E`. Configure the 7-bit address used by Arduino Wire. The first fan at each address uses EMC2302 output 1 and the second uses output 2.
@@ -78,9 +79,18 @@ EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25
 
 #### HTTP and saved settings
 
-HTTP indices start at zero. `GET /fan/1/` reads Fan2. Send `PUT /fan/1/` with form data `duty=128` for roughly 50% PWM duty. Values range from 0 to 255. The display, speed buttons and legacy `/fan` route use Fan1.
+Set `FanN_MinDuty` to the fan's measured minimum running duty in raw PWM units (0–255). It defaults to `0`. Percentage controls use that minimum for 0% and raw duty `255` for 100%. For example, with `Fan1_MinDuty 140`, 50% selects raw duty `198`. A minimum of `255` holds the fan at full duty and reports 100%. The display, web slider, and speed buttons use the same percentage scale for Fan1.
 
-`settings.json` stores a `fans` array with one `{"dutyCycle": 128}` object per fan in configuration order. Missing or invalid entries use `FAN_DEFAULT_DUTY_CYCLE` from the firmware configuration. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.
+HTTP indices start at zero. The legacy `/fan` route is an alias for `/fan/0/`.
+
+| Request | Behavior |
+|---|---|
+| `GET /fan/0/` | Returns the raw duty as plain text. |
+| `GET /fan/0/?format=json` | Returns `duty`, `percent`, and `minDuty` as JSON. The percentage reflects the actual raw duty after rounding to a PWM step. |
+| `PUT /fan/0/` with form field `percent=50` | Sets 50% of the usable range. The field accepts whole percentages from 0 to 100. |
+| `PUT /fan/0/` with form field `duty=198` | Sets the raw duty. A value below the configured minimum or above 255 returns HTTP 400. |
+
+`settings.json` stores a `fans` array with one raw `dutyCycle` per fan in configuration order. Missing or invalid entries, including a saved duty below a newly configured minimum, use `FAN_DEFAULT_DUTY_CYCLE` raised to the minimum if needed. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.
 
 ### 📁 File management
 

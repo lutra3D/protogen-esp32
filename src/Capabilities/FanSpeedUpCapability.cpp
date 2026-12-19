@@ -1,11 +1,5 @@
 #include "Capabilities/FanSpeedUpCapability.hpp"
 
-namespace
-{
-constexpr float kStepPercent = 20.0f;
-constexpr float kMaxPercent = 100.0f;
-}
-
 FanSpeedUpCapability::FanSpeedUpCapability(
     FanController &fanController,
     std::function<void()> onSettingsChanged)
@@ -17,13 +11,11 @@ FanSpeedUpCapability::FanSpeedUpCapability(
 
 bool FanSpeedUpCapability::handle()
 {
-  float nextDutyCycle = fanController_.getDutyCyclePercent() + kStepPercent;
-  if (nextDutyCycle > kMaxPercent)
+  Fan *fan = fanController_.getFan(0);
+  if (!fan || !fan->adjustDutyCyclePercent(20))
   {
-    nextDutyCycle = kMaxPercent;
+    return false;
   }
-
-  fanController_.setDutyCyclePercent(nextDutyCycle);
 
   if (onSettingsChanged_)
   {

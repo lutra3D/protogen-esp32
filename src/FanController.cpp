@@ -7,8 +7,9 @@ void FanController::begin() {
   Serial.printf("[I] Initializing %u configured fan(s)\n", unsigned(count_));
   for (size_t i = 0; i < count_; ++i) {
     Fan &fan = *fans_[i];
-    Serial.printf("[I] Fan %u (%s): starting PWM, initial duty %d/%d\n",
-                  unsigned(i), fan.name(), fan.getDutyCycle(), getMaxDutyCycle());
+    Serial.printf("[I] Fan %u (%s): starting PWM, initial duty %d/%d, minimum %d\n",
+                  unsigned(i), fan.name(), fan.getDutyCycle(), getMaxDutyCycle(),
+                  fan.getMinDutyCycle());
     if (fan.begin()) {
       Serial.printf("[I] Fan %u (%s): initial PWM duty applied\n", unsigned(i), fan.name());
     } else {
@@ -23,8 +24,8 @@ bool FanController::setDutyCycle(int duty, size_t index) {
 }
 
 bool FanController::setDutyCyclePercent(float percent, size_t index) {
-  if (!(percent >= 0 && percent <= 100)) return false;
-  return setDutyCycle(static_cast<int>((percent / 100.f) * getMaxDutyCycle()), index);
+  Fan *fan = getFan(index);
+  return fan && fan->setDutyCyclePercent(percent);
 }
 
 int FanController::getDutyCycle(size_t index) const {
@@ -33,5 +34,6 @@ int FanController::getDutyCycle(size_t index) const {
 }
 
 float FanController::getDutyCyclePercent(size_t index) const {
-  return static_cast<float>(getDutyCycle(index)) / getMaxDutyCycle() * 100.f;
+  const Fan *fan = getFan(index);
+  return fan ? fan->getDutyCyclePercent() : -1.0f;
 }

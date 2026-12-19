@@ -36,21 +36,46 @@ void FanEndpoint::handleRequest(AsyncWebServerRequest *request)
   const String &path = request->url();
   if (path != "/fan" &&
       (!path.startsWith("/fan/") || !path.endsWith("/") || path.length() < 7 ||
-       !parseNumber(path.substring(5, path.length() - 1), fanController_.count() - 1, index)))
+       !parseNumber(path.substring(5, path.length() - 1), fanController_.count(), index)))
+    return request->send(404, "text/plain", "Unknown fan");
+
+  const Fan *fan = fanController_.getFan(index);
+  if (!fan)
     return request->send(404, "text/plain", "Unknown fan");
 
   if (request->method() == HTTP_GET)
-    return request->send(200, "text/plain", String(fanController_.getDutyCycle(index)));
+  {
+    const auto *format = request->getParam("format");
+    if (format && format->value() == "json")
+    {
+      JsonDocument document;
+      document["duty"] = fan->getDutyCycle();
+      document["percent"] = fan->getDutyCyclePercent();
+      document["minDuty"] = fan->getMinDutyCycle();
+      String json;
+      serializeJson(document, json);
+      return request->send(200, "application/json", json);
+    }
+    return request->send(200, "text/plain", String(fan->getDutyCycle()));
+  }
 
-  size_t duty;
-  if (!request->hasParam("duty", true) ||
-      !parseNumber(request->getParam("duty", true)->value(), fanController_.getMaxDutyCycle(), duty))
+  const auto *duty = request->getParam("duty", true);
+  const auto *percent = request->getParam("percent", true);
+  if (bool(duty) == bool(percent))
+    return request->send(400, "text/plain", F("Specify either duty or percent"));
+
+  size_t value;
+  if (!parseNumber((percent ? percent : duty)->value(),
+                   percent ? 100 : fanController_.getMaxDutyCycle(), value) ||
+      (duty && value < size_t(fan->getMinDutyCycle())))
     return request->send(400, "text/plain", F("Invalid duty cycle"));
 
-  if (!fanController_.setDutyCycle(duty, index))
+  const bool updated = percent ? fanController_.setDutyCyclePercent(value, index)
+                               : fanController_.setDutyCycle(value, index);
+  if (!updated)
     return request->send(503, "text/plain", "Fan write failed");
 
-  request->send(200, "text/plain", "Set PWM to: " + String(duty));
+  request->send(200, "text/plain", "Set PWM to: " + String(fan->getDutyCycle()));
   if (onSettingsChanged_)
     onSettingsChanged_();
 }

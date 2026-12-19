@@ -650,7 +650,7 @@
         <button id="fanRefresh" class="icon-button" type="button" aria-label="Refresh fan" title="Refresh">↻</button>
       </div>
       <div class="row">
-        <label for="fanSlider">Speed (%)</label>
+        <label for="fanSlider">Speed (% of range)</label>
         <input id="fanSlider" type="range" min="0" max="100" value="0">
         <span id="fanSliderValue" class="value">0%</span>
         <button id="fanApply" type="button">Apply</button>
@@ -1236,9 +1236,9 @@
       }
 
       function refreshFan() {
-        fetchText("/fan").then(function (dutyString) {
-          var duty = parseInt(dutyString, 10);
-          var percent = isFinite(duty) ? Math.round(duty * 100 / 255) : NaN;
+        fetchJson("/fan?format=json").then(function (fan) {
+          var duty = fan.duty;
+          var percent = Math.round(fan.percent);
           setText(fanDuty, isFinite(duty) ? duty : "--");
           setText(fanPercent, isFinite(percent) ? percent : "--");
           if (isFinite(percent)) {
@@ -1253,8 +1253,7 @@
 
       function applyFan() {
         var percent = parseInt(fanSlider.value, 10) || 0;
-        var duty = Math.round(percent * 255 / 100);
-        var body = new URLSearchParams({ duty: String(duty) });
+        var body = new URLSearchParams({ percent: String(percent) });
         fetchText("/fan", {
           method: "PUT",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },

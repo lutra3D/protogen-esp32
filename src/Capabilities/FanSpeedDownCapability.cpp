@@ -1,11 +1,5 @@
 #include "Capabilities/FanSpeedDownCapability.hpp"
 
-namespace
-{
-constexpr float kStepPercent = 20.0f;
-constexpr float kMinPercent = 0.0f;
-}
-
 FanSpeedDownCapability::FanSpeedDownCapability(
     FanController &fanController,
     std::function<void()> onSettingsChanged)
@@ -17,13 +11,11 @@ FanSpeedDownCapability::FanSpeedDownCapability(
 
 bool FanSpeedDownCapability::handle()
 {
-  float nextDutyCycle = fanController_.getDutyCyclePercent() - kStepPercent;
-  if (nextDutyCycle < kMinPercent)
+  Fan *fan = fanController_.getFan(0);
+  if (!fan || !fan->adjustDutyCyclePercent(-20))
   {
-    nextDutyCycle = kMinPercent;
+    return false;
   }
-
-  fanController_.setDutyCyclePercent(nextDutyCycle);
 
   if (onSettingsChanged_)
   {

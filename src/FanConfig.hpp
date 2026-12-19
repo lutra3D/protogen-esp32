@@ -16,6 +16,7 @@ struct Config {
   int target;
   int64_t frequency;
   Emc2302FanDriver::DriveMode driveMode;
+  int minDuty;
 };
 
 struct DefaultPwmFrequency {};
@@ -39,10 +40,10 @@ constexpr int64_t emc2302Frequency(int64_t frequency = Emc2302FanDriver::kDefaul
 
 #define CONFIG_ESP32_PWM(n, ...) \
   {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, \
-   selectFrequency(Fan##n##_Frequency, esp32Frequency(__VA_ARGS__)), I2C_OPEN_DRAIN},
+   selectFrequency(Fan##n##_Frequency, esp32Frequency(__VA_ARGS__)), I2C_OPEN_DRAIN, Fan##n##_MinDuty},
 #define CONFIG_I2C_PWM(n, ...) \
   {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, \
-   selectFrequency(Fan##n##_Frequency, emc2302Frequency(__VA_ARGS__)), Fan##n##_DriveMode},
+   selectFrequency(Fan##n##_Frequency, emc2302Frequency(__VA_ARGS__)), Fan##n##_DriveMode, Fan##n##_MinDuty},
 #define SELECT_DRIVER(driver, n, ...) CONFIG_##driver(n, __VA_ARGS__)
 #define EXPAND_DRIVER(driver, n, ...) SELECT_DRIVER(driver, n, __VA_ARGS__)
 #define FAN_CONFIG(n, ...) EXPAND_DRIVER(Fan##n, n, __VA_ARGS__)

@@ -31,6 +31,7 @@ constexpr uint32_t FAN_PWM_FREQUENCY = 25000; // Default ESP32 PWM frequency in 
 #define Fan1 ESP32_PWM
 #define Fan1_Name "Front"
 // #define Fan1_Frequency 25000 // Optional PWM frequency in Hz.
+// #define Fan1_MinDuty 140 // Optional minimum raw duty from 0 to 255.
 // #define Fan1_DriveMode I2C_PUSH_PULL // EMC2302 only. Defaults to I2C_OPEN_DRAIN.
 #define Fan1_Pin 35 // Input-only on classic ESP32. Select an output GPIO before use.
 
