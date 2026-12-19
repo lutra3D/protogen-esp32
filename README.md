@@ -33,7 +33,7 @@ The same functionality is also exposed by HTTP endpoints for automation and exte
 
 ### 🌬️ Fan controls
 
-Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in order, starting at 1. This example mixes two outputs on one EMC2302 with a local ESP32 fan. Check the chip address and free GPIOs against your board before use.
+Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in order, starting at 1. This example uses one EMC2302 for a Noctua four-wire PWM fan (Fan1) and a two-wire fan with a low-side MOSFET (Fan3). Fan2 uses ESP32 PWM. Check the chip address and free GPIOs against your board before use.
 
 ```cpp
 #define FAN_LIST(X) X(1) X(2) X(3)
@@ -41,7 +41,7 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 #define Fan1 I2C_PWM
 #define Fan1_Name "Front"
 #define Fan1_Address 0x2F
-#define Fan1_DriveMode I2C_OPEN_DRAIN
+#define Fan1_DriveMode I2C_PUSH_PULL
 
 #define Fan2 ESP32_PWM
 #define Fan2_Name "Side"
@@ -58,14 +58,15 @@ The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 va
 
 #### EMC2302 drive modes
 
-Set `FanN_DriveMode` for each `I2C_PWM` fan according to what the EMC2302 output is wired to. The two outputs can use different modes.
+Set `FanN_DriveMode` for each `I2C_PWM` fan according to its wiring. The two outputs can use different modes.
 
-| Mode | How the output drives the signal | When to use it |
+| Fan and wiring | `FanN_DriveMode` | PWM connection |
 |---|---|---|
-| `I2C_OPEN_DRAIN` (default) | Pulls the signal low or releases it. A pull-up provides the high level. | Connect to a four-wire fan’s dedicated PWM input when it calls for open-drain control. Keep the fan’s power supply connected continuously. Use the fan’s internal PWM pull-up or add a compatible external pull-up if needed. |
-| `I2C_PUSH_PULL` | Actively drives the signal low and high. The high level is near the EMC2302 supply voltage. | Connect to the gate of a low-side N-channel MOSFET with a gate pull-down, as in a two-wire fan power switch. The EMC2302 drives the gate and the MOSFET switches the fan current. Choose a MOSFET rated to turn on at the available gate voltage. |
+| Noctua four-wire PWM fan | `I2C_PUSH_PULL` | Connect the EMC2302 output to the fan’s dedicated PWM input (pin 4). Connect the fan to its rated supply and share ground with the controller. |
+| Two-wire fan with a low-side N-channel MOSFET and gate pull-down | `I2C_PUSH_PULL` | Connect the EMC2302 output to the MOSFET gate. The chip drives the gate high and low, and the MOSFET switches the fan’s ground return. Choose a MOSFET rated for the available gate voltage and use a power-switching frequency supported by the fan. |
+| Fan with a dedicated PWM input that specifies open-drain control | `I2C_OPEN_DRAIN` (firmware default) | Connect the EMC2302 output to the fan’s PWM input. The output pulls the signal low, and the fan’s internal pull-up or a compatible external pull-up provides the high level. |
 
-A MOSFET gate with only a pull-down needs push-pull drive. An open-drain output releases the gate for the high part of the PWM cycle, so the pull-down holds it low and the fan stays off. Use the fan manufacturer’s specified frequency for power switching or for its dedicated PWM input, as applicable.
+Noctua recommends a CMOS-type driver for its four-wire PWM input. Its target frequency is 25 kHz and its specified range is 21–28 kHz, so the EMC2302’s default 26 kHz is suitable. [Noctua PWM specifications white paper](https://raw.githubusercontent.com/ejovrh/FanController/0bfbbe63fdf9d206d04ce68cdd52013c8bda30cd/Noctua_PWM_specifications_white_paper.pdf)
 
 The firmware uses non-inverted direct PWM in both modes. On the MOSFET circuit, duty `0` holds the gate low and duty `255` holds it high. With the EMC2302 powered at 3.3 V, measure the gate relative to board ground to check for levels near 0 V and 3.3 V at those two settings.
 
