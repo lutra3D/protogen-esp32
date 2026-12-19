@@ -1,17 +1,21 @@
 #pragma once
 
 #include "config.hpp"
-#include "FanFrequencyDefaults.hpp"
+#include "FanConfigDefaults.hpp"
 #include "Drivers/Emc2302FanDriver.hpp"
 
 namespace FanConfig {
 enum class Driver { Esp32, Emc2302 };
+constexpr auto I2C_OPEN_DRAIN = Emc2302FanDriver::DriveMode::OpenDrain;
+constexpr auto I2C_PUSH_PULL = Emc2302FanDriver::DriveMode::PushPull;
+
 struct Config {
   int number;
   Driver driver;
   const char *name;
   int target;
   int64_t frequency;
+  Emc2302FanDriver::DriveMode driveMode;
 };
 
 struct DefaultPwmFrequency {};
@@ -35,10 +39,10 @@ constexpr int64_t emc2302Frequency(int64_t frequency = Emc2302FanDriver::kDefaul
 
 #define CONFIG_ESP32_PWM(n, ...) \
   {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, \
-   selectFrequency(Fan##n##_Frequency, esp32Frequency(__VA_ARGS__))},
+   selectFrequency(Fan##n##_Frequency, esp32Frequency(__VA_ARGS__)), I2C_OPEN_DRAIN},
 #define CONFIG_I2C_PWM(n, ...) \
   {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, \
-   selectFrequency(Fan##n##_Frequency, emc2302Frequency(__VA_ARGS__))},
+   selectFrequency(Fan##n##_Frequency, emc2302Frequency(__VA_ARGS__)), Fan##n##_DriveMode},
 #define SELECT_DRIVER(driver, n, ...) CONFIG_##driver(n, __VA_ARGS__)
 #define EXPAND_DRIVER(driver, n, ...) SELECT_DRIVER(driver, n, __VA_ARGS__)
 #define FAN_CONFIG(n, ...) EXPAND_DRIVER(Fan##n, n, __VA_ARGS__)

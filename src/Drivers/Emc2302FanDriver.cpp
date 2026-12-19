@@ -10,6 +10,8 @@ constexpr uint8_t kProductIdRegister = 0xFD;
 constexpr uint8_t kEmc2302ProductId = 0x36;
 constexpr uint8_t kManufacturerIdRegister = 0xFE;
 constexpr uint8_t kMicrochipManufacturerId = 0x5D;
+constexpr uint8_t kPwmPolarityRegister = 0x2A;
+constexpr uint8_t kPwmOutputConfigurationRegister = 0x2B;
 constexpr uint8_t kPwmBaseRegister = 0x2D;
 constexpr uint8_t kPwmDividerRegister = 0x31;
 constexpr uint8_t kFanDriveRegister = 0x30;
@@ -41,6 +43,15 @@ bool writeRegister(uint8_t address, uint8_t reg, uint8_t value) {
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
+}
+
+bool writeRegisterField(uint8_t address, uint8_t reg, uint8_t mask, uint8_t field) {
+  uint8_t current;
+  if (!readRegister(address, reg, current)) {
+    return false;
+  }
+  const uint8_t updated = (current & ~mask) | (field & mask);
+  return updated == current || writeRegister(address, reg, updated);
 }
 
 void logStartupTachometer(uint8_t address, uint8_t channel) {
@@ -93,21 +104,25 @@ bool Emc2302FanDriver::begin() {
 
   const uint8_t shift = 2 * config_.channel;
   const uint8_t dividerRegister = kPwmDividerRegister + config_.channel * kFanRegisterStride;
-  uint8_t baseConfig;
-  if (!readRegister(config_.address, kPwmBaseRegister, baseConfig)) {
-    Serial.println(F("[E] EMC2302 could not read PWM base frequency"));
-    return false;
-  }
-  // Preserve the other output's base field and restore this output's
-  // configured base and divider even after a warm reboot.
-  baseConfig = (baseConfig & ~(0x03 << shift)) | (config_.frequency.base << shift);
-  if (!writeRegister(config_.address, kPwmBaseRegister, baseConfig) ||
+  if (!writeRegisterField(config_.address, kPwmBaseRegister,
+                          0x03 << shift, config_.frequency.base << shift) ||
       !writeRegister(config_.address, dividerRegister, config_.frequency.divider)) {
     Serial.printf("[E] EMC2302 could not set %u Hz PWM\n", unsigned(config_.frequency.hz));
     return false;
   }
 
-  Serial.println(F("[I] EMC2302 output configured for direct PWM"));
+  const uint8_t channelBit = 1U << config_.channel;
+  const bool pushPull = config_.driveMode == DriveMode::PushPull;
+  // The polarity and output mode registers are shared by both channels.
+  if (!writeRegisterField(config_.address, kPwmPolarityRegister, channelBit, 0) ||
+      !writeRegisterField(config_.address, kPwmOutputConfigurationRegister,
+                          channelBit, pushPull ? channelBit : 0)) {
+    Serial.println(F("[E] EMC2302 could not configure PWM output mode"));
+    return false;
+  }
+
+  Serial.printf("[I] EMC2302 output configured for active-high, %s direct PWM\n",
+                pushPull ? "push-pull" : "open-drain");
   logStartupTachometer(config_.address, config_.channel);
   ready_ = true;
   return true;

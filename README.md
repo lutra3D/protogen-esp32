@@ -50,11 +50,12 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 #define Fan3_Name "Rear"
 #define Fan3_Address 0x2F
 #define Fan3_Frequency 500
+#define Fan3_DriveMode I2C_PUSH_PULL
 ```
 
 The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 variant uses `0x2E`. Configure the 7-bit address used by Arduino Wire. The first fan at each address uses EMC2302 output 1 and the second uses output 2.
 
-The firmware checks the chip ID and selects direct PWM control. The chip defaults to active-high, open-drain PWM outputs. Supply the chip with 3.3 V, use pull-ups to 3.3 V on SDA and SCL, and ensure the fan PWM input has a suitable pull-up. PWM1 and PWM2 are logic signals for the fan control inputs. Power the fans separately and share ground with the controller. See the [Microchip EMC230x datasheet](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf), sections 3–6.
+The firmware checks the EMC2302 chip ID and configures each output for non-inverted direct PWM. The default `FanN_DriveMode` is `I2C_OPEN_DRAIN`, which requires a suitable pull-up on the fan PWM signal. Use `I2C_PUSH_PULL` when the EMC2302 directly drives a MOSFET gate with a pull-down, as in a low-side switch for a two-wire fan. With push-pull, the high level is set by the EMC2302's supply. Supply the chip with 3.3 V, use pull-ups to 3.3 V on SDA and SCL, and share ground with the fan circuit. PWM1 and PWM2 carry control signals. See the [Microchip EMC230x datasheet](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf), sections 3–6.
 
 EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
 

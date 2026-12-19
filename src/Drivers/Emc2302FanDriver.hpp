@@ -6,6 +6,7 @@
 class Emc2302FanDriver final : public FanDriver {
 public:
   static constexpr uint16_t kDefaultFrequency = 26000;
+  enum class DriveMode { OpenDrain, PushPull };
 
   struct PwmFrequency {
     uint16_t hz;
@@ -17,6 +18,7 @@ public:
     uint8_t address;
     uint8_t channel;
     PwmFrequency frequency;
+    DriveMode driveMode;
   };
 
   static constexpr PwmFrequency pwmFrequency(int64_t hz) {

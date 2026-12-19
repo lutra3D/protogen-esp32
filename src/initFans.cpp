@@ -69,7 +69,8 @@ Fan *makeFan() {
     return &esp32Fan;
   }
 
-  static I2CFan i2cFan(fan.name, FAN_DEFAULT_DUTY_CYCLE, {fan.target, output, i2cFrequency});
+  static I2CFan i2cFan(fan.name, FAN_DEFAULT_DUTY_CYCLE,
+                       {fan.target, output, i2cFrequency, fan.driveMode});
   return &i2cFan;
 }
 } // namespace
