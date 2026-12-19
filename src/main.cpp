@@ -29,7 +29,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #endif
 
 EmotionState emotionState;
-FanController fanController(FAN_PWM_PIN, FAN_PWM_CHANNEL, FAN_PWM_FREQUENCY, FAN_PWM_RESOLUTION);
+FanController fanController = initFans();
 EarController earController(ledBrightnessController);
 TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);

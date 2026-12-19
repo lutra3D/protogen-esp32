@@ -33,8 +33,33 @@ The same functionality is also exposed by HTTP endpoints for automation and exte
 
 ### 🌬️ Fan controls
 
-- Read current duty cycle.
-- Set duty cycle over HTTP endpoint.
+Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in order, starting at 1. This example mixes two outputs on one EMC2302 with a local ESP32 fan. Check the chip address and free GPIOs against your board before use.
+
+```cpp
+#define FAN_LIST(X) X(1) X(2) X(3)
+
+#define Fan1 I2C_PWM
+#define Fan1_Name "Front"
+#define Fan1_Address 0x2F
+
+#define Fan2 ESP32_PWM
+#define Fan2_Name "Side"
+#define Fan2_Pin 16
+
+#define Fan3 I2C_PWM
+#define Fan3_Name "Rear"
+#define Fan3_Address 0x2F
+```
+
+The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 variant uses `0x2E`. Configure the 7-bit address used by Arduino Wire. The first fan at each address uses EMC2302 output 1 and the second uses output 2.
+
+The firmware checks the chip ID and selects direct PWM control. The chip defaults to active-high, open-drain PWM outputs. Supply the chip with 3.3 V, use pull-ups to 3.3 V on SDA and SCL, and ensure the fan PWM input has a suitable pull-up. PWM1 and PWM2 are logic signals for the fan control inputs. Power the fans separately and share ground with the controller. See the [Microchip EMC230x datasheet](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf), sections 3–6.
+
+The EMC2302 uses a fixed 26 kHz PWM frequency. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. To override one ESP32 fan, pass a second argument to its `FAN_LIST` entry. For example, `X(2, 20000)` sets the ESP32 Fan2 to 20 kHz. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
+
+HTTP indices start at zero. `GET /fan/1/` reads Fan2. Send `PUT /fan/1/` with form data `duty=128` for roughly 50% PWM duty. Values range from 0 to 255. The display, speed buttons and legacy `/fan` route use Fan1.
+
+`settings.json` stores a `fans` array with one `{"dutyCycle": 128}` object per fan in configuration order. Missing or invalid entries use `FAN_DEFAULT_DUTY_CYCLE` from the firmware configuration. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.
 
 ### 📁 File management
 
@@ -106,7 +131,7 @@ Base URL (default AP): `http://192.168.4.1`
 | `GET` | `/emotions` | List available emotion definitions. |
 | `GET` / `POST` / `PUT` / `DELETE` | `/emotion` | Read, create, update, or delete emotion definitions. |
 | `PUT` | `/emotion/current` | Switch the active emotion. |
-| `GET` / `PUT` | `/fan` | Read or update fan duty cycle. |
+| `GET` / `PUT` | `/fan`, `/fan/{number}/` | Read or update fan duty cycle. |
 | `GET` / `PUT` | `/ears` | Read or update ear LED state and brightness. |
 | `GET` | `/capabilities` | List remote-triggerable capabilities. |
 | `GET` | `/files` | List files stored on flash. |

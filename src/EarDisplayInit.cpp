@@ -8,7 +8,7 @@
 #include "Graphics/FullCircleMatrixDisplay.hpp"
 #include "Graphics/HollowCircleDisplay.hpp"
 #include "Graphics/SnakeMatrixDisplay.hpp"
-#include "config.hpp"
+#include "FanConfig.hpp"
 
 #if !defined(FACE_NEOPIXEL_OUT_L) || !defined(FACE_NEOPIXEL_OUT_R) || !defined(FACE_NEOPIXEL_PANEL_WIDTH) || !defined(FACE_NEOPIXEL_PANEL_HEIGHT)
 #if defined(PANEL_RES_X) && defined(PANEL_RES_Y) && defined(PANEL_CHAIN)
@@ -208,7 +208,7 @@ constexpr bool isOutputPin(int64_t pin)
 
 constexpr bool isPeripheralPin(int64_t pin)
 {
-  return pin == FAN_PWM_PIN || pin == PIN_SDA || pin == PIN_SCL
+  return !FanConfig::freePin(pin, FanConfig::count) || pin == PIN_SDA || pin == PIN_SCL
 #if !defined(ARDUINO_USB_CDC_ON_BOOT) || !ARDUINO_USB_CDC_ON_BOOT
       || pin == TX || pin == RX
 #endif
