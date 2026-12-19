@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.hpp"
+#include "FanFrequencyDefaults.hpp"
 #include "Drivers/Emc2302FanDriver.hpp"
 
 namespace FanConfig {
@@ -13,6 +14,17 @@ struct Config {
   int64_t frequency;
 };
 
+struct DefaultPwmFrequency {};
+
+// Keep accepting the optional frequency in FAN_LIST for existing configurations.
+constexpr int64_t selectFrequency(DefaultPwmFrequency, int64_t fallback) {
+  return fallback;
+}
+
+constexpr int64_t selectFrequency(int64_t frequency, int64_t) {
+  return frequency;
+}
+
 constexpr int64_t esp32Frequency(int64_t frequency = FAN_PWM_FREQUENCY) {
   return frequency;
 }
@@ -21,8 +33,12 @@ constexpr int64_t emc2302Frequency(int64_t frequency = Emc2302FanDriver::kDefaul
   return frequency;
 }
 
-#define CONFIG_ESP32_PWM(n, ...) {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, esp32Frequency(__VA_ARGS__)},
-#define CONFIG_I2C_PWM(n, ...) {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, emc2302Frequency(__VA_ARGS__)},
+#define CONFIG_ESP32_PWM(n, ...) \
+  {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, \
+   selectFrequency(Fan##n##_Frequency, esp32Frequency(__VA_ARGS__))},
+#define CONFIG_I2C_PWM(n, ...) \
+  {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, \
+   selectFrequency(Fan##n##_Frequency, emc2302Frequency(__VA_ARGS__))},
 #define SELECT_DRIVER(driver, n, ...) CONFIG_##driver(n, __VA_ARGS__)
 #define EXPAND_DRIVER(driver, n, ...) SELECT_DRIVER(driver, n, __VA_ARGS__)
 #define FAN_CONFIG(n, ...) EXPAND_DRIVER(Fan##n, n, __VA_ARGS__)

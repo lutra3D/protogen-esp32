@@ -36,7 +36,7 @@ The same functionality is also exposed by HTTP endpoints for automation and exte
 Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in order, starting at 1. This example mixes two outputs on one EMC2302 with a local ESP32 fan. Check the chip address and free GPIOs against your board before use.
 
 ```cpp
-#define FAN_LIST(X) X(1) X(2) X(3, 500)
+#define FAN_LIST(X) X(1) X(2) X(3)
 
 #define Fan1 I2C_PWM
 #define Fan1_Name "Front"
@@ -49,13 +49,14 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 #define Fan3 I2C_PWM
 #define Fan3_Name "Rear"
 #define Fan3_Address 0x2F
+#define Fan3_Frequency 500
 ```
 
 The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 variant uses `0x2E`. Configure the 7-bit address used by Arduino Wire. The first fan at each address uses EMC2302 output 1 and the second uses output 2.
 
 The firmware checks the chip ID and selects direct PWM control. The chip defaults to active-high, open-drain PWM outputs. Supply the chip with 3.3 V, use pull-ups to 3.3 V on SDA and SCL, and ensure the fan PWM input has a suitable pull-up. PWM1 and PWM2 are logic signals for the fan control inputs. Power the fans separately and share ground with the controller. See the [Microchip EMC230x datasheet](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf), sections 3–6.
 
-EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. To override either driver, pass a frequency in Hz as the second argument to the fan's `FAN_LIST` entry. In the example, `X(3, 500)` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
+EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
 
 HTTP indices start at zero. `GET /fan/1/` reads Fan2. Send `PUT /fan/1/` with form data `duty=128` for roughly 50% PWM duty. Values range from 0 to 255. The display, speed buttons and legacy `/fan` route use Fan1.
 
