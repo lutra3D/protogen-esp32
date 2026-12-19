@@ -13,8 +13,7 @@ public:
   void registerEndpoint(AsyncWebServer &server);
 
 private:
-  void handleGet(AsyncWebServerRequest *request);
-  void handlePut(AsyncWebServerRequest *request);
+  void handleRequest(AsyncWebServerRequest *request);
 
   FanController &fanController_;
   std::function<void()> onSettingsChanged_;

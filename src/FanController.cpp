@@ -1,49 +1,37 @@
 #include "FanController.hpp"
 
-FanController::FanController(uint8_t pwmPin, uint8_t channel, uint32_t frequency,
-                             uint8_t resolution)
-    : pwmPin_(pwmPin),
-      channel_(channel),
-      frequency_(frequency),
-      resolution_(resolution),
-      dutyCycle_(100) {}
+#include <Arduino.h>
 
 void FanController::begin() {
-  pinMode(pwmPin_, OUTPUT);
-  ledcSetup(channel_, frequency_, resolution_);
-  ledcAttachPin(pwmPin_, channel_);
-  ledcWrite(channel_, dutyCycle_);
+  // The shared Wire bus is started by tiltController before fan initialization.
+  Serial.printf("[I] Initializing %u configured fan(s)\n", unsigned(count_));
+  for (size_t i = 0; i < count_; ++i) {
+    Fan &fan = *fans_[i];
+    Serial.printf("[I] Fan %u (%s): starting PWM, initial duty %d/%d\n",
+                  unsigned(i), fan.name(), fan.getDutyCycle(), getMaxDutyCycle());
+    if (fan.begin()) {
+      Serial.printf("[I] Fan %u (%s): initial PWM duty applied\n", unsigned(i), fan.name());
+    } else {
+      Serial.printf("[E] Fan %u (%s): initialization failed\n", unsigned(i), fan.name());
+    }
+  }
 }
 
-bool FanController::setDutyCycle(int dutyCycle) {
-  if (dutyCycle < 0 || dutyCycle >= (1 << resolution_)) {
-    return false;
-  }
-  dutyCycle_ = dutyCycle;
-  ledcWrite(channel_, dutyCycle_);
-  return true;
+bool FanController::setDutyCycle(int duty, size_t index) {
+  Fan *fan = getFan(index);
+  return fan && fan->setDutyCycle(duty);
 }
 
-
-
-bool FanController::setDutyCyclePercent(float percent) {
-  if (percent < 0.0f || percent > 100.0f) {
-    return false;
-  }
-
-  const int maxValue = getMaxDutyCycle();
-  const int dutyCycle = static_cast<int>((percent / 100.0f) * static_cast<float>(maxValue));
-  return setDutyCycle(dutyCycle);
+bool FanController::setDutyCyclePercent(float percent, size_t index) {
+  if (!(percent >= 0 && percent <= 100)) return false;
+  return setDutyCycle(static_cast<int>((percent / 100.f) * getMaxDutyCycle()), index);
 }
 
-int FanController::getDutyCycle() const { return dutyCycle_; }
+int FanController::getDutyCycle(size_t index) const {
+  const Fan *fan = getFan(index);
+  return fan ? fan->getDutyCycle() : -1;
+}
 
-int FanController::getMaxDutyCycle() const { return (1 << resolution_) - 1; }
-
-float FanController::getDutyCyclePercent() const {
-  const int maxValue = getMaxDutyCycle();
-  if (maxValue <= 0) {
-    return 0.0f;
-  }
-  return (static_cast<float>(dutyCycle_) / static_cast<float>(maxValue)) * 100.0f;
+float FanController::getDutyCyclePercent(size_t index) const {
+  return static_cast<float>(getDutyCycle(index)) / getMaxDutyCycle() * 100.f;
 }

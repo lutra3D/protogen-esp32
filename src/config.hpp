@@ -23,10 +23,13 @@ constexpr char WIFI_PASS[] = "Test123456!";
 //#define FACE_NEOPIXEL_OUT_R 33 // GPIO pin for right Neopixel matrix
 
 // Fan configuration
-constexpr uint8_t FAN_PWM_PIN = 32;
-constexpr uint8_t FAN_PWM_CHANNEL = 0;
-constexpr uint32_t FAN_PWM_FREQUENCY = 25000;
-constexpr uint8_t FAN_PWM_RESOLUTION = 8;
+constexpr int FAN_DEFAULT_DUTY_CYCLE = 100;
+constexpr uint32_t FAN_PWM_FREQUENCY = 25000; // Default ESP32 PWM frequency in Hz.
+#define FAN_LIST(X) X(1)
+#define Fan1 ESP32_PWM
+#define Fan1_Name "Front"
+// #define Fan1_Frequency 25000 // Optional PWM frequency in Hz.
+#define Fan1_Pin 32
 
 // Ear LED configuration
 // Two identical hollow circles share this NeoPixel output.
