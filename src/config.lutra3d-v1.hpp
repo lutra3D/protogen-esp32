@@ -25,7 +25,6 @@ constexpr char WIFI_PASS[] = "Test123456!";
 //#define FACE_NEOPIXEL_OUT_R 33 // GPIO pin for right Neopixel matrix
 
 // Fan configuration
-#define FAN_LIST(X) X(1)
 #define Fan1 ESP32_PWM
 #define Fan1_Name "Front"
 // #define Fan1_Frequency 25000 // Optional PWM frequency in Hz.

@@ -33,11 +33,9 @@ The same functionality is also exposed by HTTP endpoints for automation and exte
 
 ### 🌬️ Fan controls
 
-Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in order, starting at 1. This example uses one EMC2302 for a Noctua four-wire PWM fan (Fan1) and a two-wire fan with a low-side MOSFET (Fan3). Fan2 uses ESP32 PWM. Check the chip address and free GPIOs against your board before use.
+Configure fans in `src/config.hpp`. Define up to four fans consecutively, starting with `Fan1`. Each defined fan is registered automatically. This example uses one EMC2302 for a Noctua four-wire PWM fan (Fan1) and a two-wire fan with a low-side MOSFET (Fan3). Fan2 uses ESP32 PWM. Check the chip address and free GPIOs against your board before use.
 
 ```cpp
-#define FAN_LIST(X) X(1) X(2) X(3)
-
 #define Fan1 I2C_PWM
 #define Fan1_Name "Front"
 #define Fan1_Address 0x2F
@@ -75,7 +73,7 @@ Power the EMC2302 from 3.3 V, pull SDA and SCL up to 3.3 V, and share ground wit
 
 #### PWM frequency
 
-EMC2302 fans default to 26 kHz and ESP32 fans default to 25 kHz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
+EMC2302 fans default to 26 kHz and ESP32 fans default to 25 kHz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. When migrating an older configuration, remove the `FAN_LIST` definition and move any frequency it supplied into `FanN_Frequency`. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks configured fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
 
 #### HTTP and saved settings
 

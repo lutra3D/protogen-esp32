@@ -17,7 +17,7 @@ constexpr int FanConfig::esp32FanCount(int64_t frequency, size_t length) {
 // together and reserve a full pair for the last fan if its group is odd.
 constexpr int FanConfig::esp32GroupSize(size_t index) {
   return fanAt(index).driver == Driver::Esp32 && esp32FanCount(fanAt(index).frequency, index) == 0
-      ? 2 * ((esp32FanCount(fanAt(index).frequency, kFanCount) + 1) / 2)
+      ? 2 * ((esp32FanCount(fanAt(index).frequency, fanCount()) + 1) / 2)
       : 0;
 }
 
@@ -51,7 +51,6 @@ Fan *FanConfig::makeFan() {
   static_assert(local || (fan.target == 0x2E || fan.target == 0x2F),
                 "EMC2302 requires 7-bit address 0x2E (-1) or 0x2F (-2)");
   static_assert(local || output < 2, "Exceeded EMC2302 PWM channels at this address");
-  static_assert(!local || output < 16, "Exceeded ESP32 LEDC channels for the configured frequencies");
   static_assert(!local || (fan.frequency > 0 && fan.frequency <= UINT32_MAX),
                 "ESP32 fan PWM frequency must be a positive number of Hz");
   static_assert(local || i2cFrequency.divider != 0,
@@ -71,9 +70,18 @@ Fan *FanConfig::makeFan() {
 }
 
 FanController FanConfig::createController() {
-  static_assert(consecutive(kFanCount), "List fans consecutively starting at Fan1");
-#define FAN_INSTANCE(n, ...) makeFan<n>(),
-  static Fan *const instances[] = { FAN_LIST(FAN_INSTANCE) };
-#undef FAN_INSTANCE
-  return FanController(instances, kFanCount);
+  static_assert(consecutive(fanCount()), "Define fans consecutively starting at Fan1");
+  static Fan *const instances[] = {
+    makeFan<1>(),
+#ifdef Fan2
+    makeFan<2>(),
+#endif
+#ifdef Fan3
+    makeFan<3>(),
+#endif
+#ifdef Fan4
+    makeFan<4>(),
+#endif
+  };
+  return FanController(instances, fanCount());
 }

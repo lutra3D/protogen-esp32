@@ -7,6 +7,14 @@
 #include "Drivers/Emc2302FanDriver.hpp"
 #include "Model/Fan.hpp"
 
+#ifndef Fan1
+#error "Configure at least Fan1 in config.hpp"
+#endif
+
+#ifdef Fan5
+#error "Configure at most four fans (Fan1 through Fan4)"
+#endif
+
 class FanController;
 
 class FanConfig {
@@ -14,7 +22,7 @@ public:
   static FanController createController();
 
   static constexpr bool usesEsp32Pin(int64_t pin) {
-    return usesEsp32Pin(pin, kFanCount);
+    return usesEsp32Pin(pin, fanCount());
   }
 
 private:
@@ -34,7 +42,6 @@ private:
 
   struct DefaultPwmFrequency {};
 
-  // Keep accepting the optional frequency in FAN_LIST for existing configurations.
   static constexpr int64_t selectFrequency(DefaultPwmFrequency, int64_t fallback) {
     return fallback;
   }
@@ -43,31 +50,31 @@ private:
     return frequency;
   }
 
-  template<uint32_t DefaultFrequency>
-  static constexpr int64_t configuredFrequency(int64_t frequency = DefaultFrequency) {
-    return frequency;
-  }
+  static constexpr size_t kMaxFans = 4;
+  using Entries = std::array<Config, kMaxFans>;
 
-#define COUNT_FAN(...) + 1
-  static constexpr size_t kFanCount = 0 FAN_LIST(COUNT_FAN);
-#undef COUNT_FAN
-  static_assert(kFanCount > 0, "FAN_LIST must contain at least one fan");
-
-  using Entries = std::array<Config, kFanCount>;
-
-#define CONFIG_ESP32_PWM(n, ...) \
+#define CONFIG_ESP32_PWM(n) \
   {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, \
-   selectFrequency(Fan##n##_Frequency, configuredFrequency<Fan::kDefaultEsp32Frequency>(__VA_ARGS__)), \
-   I2C_OPEN_DRAIN, Fan##n##_MinDuty},
-#define CONFIG_I2C_PWM(n, ...) \
+   selectFrequency(Fan##n##_Frequency, Fan::kDefaultEsp32Frequency), I2C_OPEN_DRAIN, Fan##n##_MinDuty}
+#define CONFIG_I2C_PWM(n) \
   {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, \
-   selectFrequency(Fan##n##_Frequency, configuredFrequency<Fan::kDefaultEmc2302Frequency>(__VA_ARGS__)), \
-   Fan##n##_DriveMode, Fan##n##_MinDuty},
-#define SELECT_DRIVER(driver, n, ...) CONFIG_##driver(n, __VA_ARGS__)
-#define EXPAND_DRIVER(driver, n, ...) SELECT_DRIVER(driver, n, __VA_ARGS__)
-#define FAN_CONFIG(n, ...) EXPAND_DRIVER(Fan##n, n, __VA_ARGS__)
+   selectFrequency(Fan##n##_Frequency, Fan::kDefaultEmc2302Frequency), Fan##n##_DriveMode, Fan##n##_MinDuty}
+#define SELECT_DRIVER(driver, n) CONFIG_##driver(n)
+#define EXPAND_DRIVER(driver, n) SELECT_DRIVER(driver, n)
+#define FAN_CONFIG(n) EXPAND_DRIVER(Fan##n, n)
   static constexpr const Entries entries() {
-    return {{ FAN_LIST(FAN_CONFIG) }};
+    return {{
+      FAN_CONFIG(1),
+#ifdef Fan2
+      FAN_CONFIG(2),
+#endif
+#ifdef Fan3
+      FAN_CONFIG(3),
+#endif
+#ifdef Fan4
+      FAN_CONFIG(4),
+#endif
+    }};
   }
 #undef FAN_CONFIG
 #undef EXPAND_DRIVER
@@ -76,6 +83,10 @@ private:
 #undef CONFIG_ESP32_PWM
 
   static constexpr Config fanAt(size_t index) { return entries()[index]; }
+
+  static constexpr size_t fanCount(size_t length = kMaxFans) {
+    return length == 0 || fanAt(length - 1).number != 0 ? length : fanCount(length - 1);
+  }
 
   static constexpr bool usesEsp32Pin(int64_t pin, size_t preceding) {
     return preceding > 0 && ((fanAt(preceding - 1).driver == Driver::Esp32 &&
