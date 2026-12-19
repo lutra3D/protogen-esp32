@@ -4,10 +4,15 @@
 
 void FanController::begin() {
   // The shared Wire bus is started by tiltController before fan initialization.
+  Serial.printf("[I] Initializing %u configured fan(s)\n", unsigned(count_));
   for (size_t i = 0; i < count_; ++i) {
     Fan &fan = *fans_[i];
-    if (!fan.begin()) {
-      Serial.printf("[E] Failed to initialize fan %s\n", fan.name());
+    Serial.printf("[I] Fan %u (%s): starting PWM, initial duty %d/%d\n",
+                  unsigned(i), fan.name(), fan.getDutyCycle(), getMaxDutyCycle());
+    if (fan.begin()) {
+      Serial.printf("[I] Fan %u (%s): initial PWM duty applied\n", unsigned(i), fan.name());
+    } else {
+      Serial.printf("[E] Fan %u (%s): initialization failed\n", unsigned(i), fan.name());
     }
   }
 }
