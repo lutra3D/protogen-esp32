@@ -41,6 +41,7 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 #define Fan1 I2C_PWM
 #define Fan1_Name "Front"
 #define Fan1_Address 0x2F
+#define Fan1_DriveMode I2C_OPEN_DRAIN
 
 #define Fan2 ESP32_PWM
 #define Fan2_Name "Side"
@@ -55,9 +56,26 @@ Configure fans in `src/config.hpp`. Include each fan number in `FAN_LIST` in ord
 
 The EMC2302-2-AIZL-TR has a fixed 7-bit I²C address of `0x2F`. The EMC2302-1 variant uses `0x2E`. Configure the 7-bit address used by Arduino Wire. The first fan at each address uses EMC2302 output 1 and the second uses output 2.
 
-The firmware checks the EMC2302 chip ID and configures each output for non-inverted direct PWM. The default `FanN_DriveMode` is `I2C_OPEN_DRAIN`, which requires a suitable pull-up on the fan PWM signal. Use `I2C_PUSH_PULL` when the EMC2302 directly drives a MOSFET gate with a pull-down, as in a low-side switch for a two-wire fan. With push-pull, the high level is set by the EMC2302's supply. Supply the chip with 3.3 V, use pull-ups to 3.3 V on SDA and SCL, and share ground with the fan circuit. PWM1 and PWM2 carry control signals. See the [Microchip EMC230x datasheet](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf), sections 3–6.
+#### EMC2302 drive modes
+
+Set `FanN_DriveMode` for each `I2C_PWM` fan according to what the EMC2302 output is wired to. The two outputs can use different modes.
+
+| Mode | How the output drives the signal | When to use it |
+|---|---|---|
+| `I2C_OPEN_DRAIN` (default) | Pulls the signal low or releases it. A pull-up provides the high level. | Connect to a four-wire fan’s dedicated PWM input when it calls for open-drain control. Keep the fan’s power supply connected continuously. Use the fan’s internal PWM pull-up or add a compatible external pull-up if needed. |
+| `I2C_PUSH_PULL` | Actively drives the signal low and high. The high level is near the EMC2302 supply voltage. | Connect to the gate of a low-side N-channel MOSFET with a gate pull-down, as in a two-wire fan power switch. The EMC2302 drives the gate and the MOSFET switches the fan current. Choose a MOSFET rated to turn on at the available gate voltage. |
+
+A MOSFET gate with only a pull-down needs push-pull drive. An open-drain output releases the gate for the high part of the PWM cycle, so the pull-down holds it low and the fan stays off. Use the fan manufacturer’s specified frequency for power switching or for its dedicated PWM input, as applicable.
+
+The firmware uses non-inverted direct PWM in both modes. On the MOSFET circuit, duty `0` holds the gate low and duty `255` holds it high. With the EMC2302 powered at 3.3 V, measure the gate relative to board ground to check for levels near 0 V and 3.3 V at those two settings.
+
+Power the EMC2302 from 3.3 V, pull SDA and SCL up to 3.3 V, and share ground with the fan circuit. The PWM output carries the control signal. The fan gets power from its rated supply. [Microchip EMC230x datasheet, sections 3–6](https://raw.githubusercontent.com/moffa90/python-emc2305/HEAD/docs/hardware/EMC2301-2-3-5-Data-Sheet-DS20006532A.pdf)
+
+#### PWM frequency
 
 EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
+
+#### HTTP and saved settings
 
 HTTP indices start at zero. `GET /fan/1/` reads Fan2. Send `PUT /fan/1/` with form data `duty=128` for roughly 50% PWM duty. Values range from 0 to 255. The display, speed buttons and legacy `/fan` route use Fan1.
 
