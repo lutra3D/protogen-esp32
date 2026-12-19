@@ -63,8 +63,9 @@ void logStartupTachometer(uint8_t address, uint8_t channel) {
 
 bool Emc2302FanDriver::begin() {
   ready_ = false;
-  Serial.printf("[I] EMC2302 PWM: I2C address 0x%02X, output %u, 26000 Hz\n",
-                unsigned(config_.address), unsigned(config_.channel) + 1);
+  Serial.printf("[I] EMC2302 PWM: I2C address 0x%02X, output %u, %u Hz\n",
+                unsigned(config_.address), unsigned(config_.channel) + 1,
+                unsigned(config_.frequency.hz));
   uint8_t productId, manufacturerId;
   if (!readRegister(config_.address, kProductIdRegister, productId) ||
       !readRegister(config_.address, kManufacturerIdRegister, manufacturerId)) {
@@ -97,12 +98,12 @@ bool Emc2302FanDriver::begin() {
     Serial.println(F("[E] EMC2302 could not read PWM base frequency"));
     return false;
   }
-  // Base 00b with a divider of one gives 26 kHz. Preserve the other
-  // output's base field and restore this output even after a warm reboot.
-  baseConfig &= ~(0x03 << shift);
+  // Preserve the other output's base field and restore this output's
+  // configured base and divider even after a warm reboot.
+  baseConfig = (baseConfig & ~(0x03 << shift)) | (config_.frequency.base << shift);
   if (!writeRegister(config_.address, kPwmBaseRegister, baseConfig) ||
-      !writeRegister(config_.address, dividerRegister, 1)) {
-    Serial.println(F("[E] EMC2302 could not set 26 kHz PWM"));
+      !writeRegister(config_.address, dividerRegister, config_.frequency.divider)) {
+    Serial.printf("[E] EMC2302 could not set %u Hz PWM\n", unsigned(config_.frequency.hz));
     return false;
   }
 

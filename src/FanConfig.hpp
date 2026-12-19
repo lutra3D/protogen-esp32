@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.hpp"
+#include "Drivers/Emc2302FanDriver.hpp"
 
 namespace FanConfig {
 enum class Driver { Esp32, Emc2302 };
@@ -16,13 +17,12 @@ constexpr int64_t esp32Frequency(int64_t frequency = FAN_PWM_FREQUENCY) {
   return frequency;
 }
 
-// The empty parameter list rejects an override on an EMC2302 entry.
-constexpr int64_t emc2302FixedFrequency() {
-  return 26000;
+constexpr int64_t emc2302Frequency(int64_t frequency = Emc2302FanDriver::kDefaultFrequency) {
+  return frequency;
 }
 
 #define CONFIG_ESP32_PWM(n, ...) {n, Driver::Esp32, Fan##n##_Name, Fan##n##_Pin, esp32Frequency(__VA_ARGS__)},
-#define CONFIG_I2C_PWM(n, ...) {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, emc2302FixedFrequency(__VA_ARGS__)},
+#define CONFIG_I2C_PWM(n, ...) {n, Driver::Emc2302, Fan##n##_Name, Fan##n##_Address, emc2302Frequency(__VA_ARGS__)},
 #define SELECT_DRIVER(driver, n, ...) CONFIG_##driver(n, __VA_ARGS__)
 #define EXPAND_DRIVER(driver, n, ...) SELECT_DRIVER(driver, n, __VA_ARGS__)
 #define FAN_CONFIG(n, ...) EXPAND_DRIVER(Fan##n, n, __VA_ARGS__)

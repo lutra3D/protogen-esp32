@@ -27,7 +27,7 @@ constexpr char WIFI_PASS[] = "Test123456!";
 // Fan configuration
 constexpr int FAN_DEFAULT_DUTY_CYCLE = 100;
 constexpr uint32_t FAN_PWM_FREQUENCY = 25000; // Default ESP32 PWM frequency in Hz.
-// For an ESP32 fan, optionally pass a frequency in Hz, for example X(1, 20000).
+// Optionally pass a PWM frequency in Hz. For an EMC2302 fan, X(1, 500) selects 500 Hz.
 #define FAN_LIST(X) X(1)
 #define Fan1 ESP32_PWM
 #define Fan1_Name "Front"

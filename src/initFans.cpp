@@ -45,6 +45,7 @@ template<size_t Number>
 Fan *makeFan() {
   constexpr Config fan = fans[Number - 1];
   constexpr bool local = fan.driver == Driver::Esp32;
+  constexpr auto i2cFrequency = Emc2302FanDriver::pwmFrequency(fan.frequency);
   constexpr int output = local
       ? esp32GroupStart(fan.frequency) + esp32FanCount(fan.frequency, Number - 1)
       : i2cChannel(fan.target, Number - 1);
@@ -57,6 +58,8 @@ Fan *makeFan() {
   static_assert(!local || output < 16, "Exceeded ESP32 LEDC channels for the configured frequencies");
   static_assert(!local || (fan.frequency > 0 && fan.frequency <= UINT32_MAX),
                 "ESP32 fan PWM frequency must be a positive number of Hz");
+  static_assert(local || i2cFrequency.divider != 0,
+                "EMC2302 PWM frequency must equal a nominal base divided by an integer from 1 to 255");
   static_assert(FAN_DEFAULT_DUTY_CYCLE >= 0 && FAN_DEFAULT_DUTY_CYCLE <= Fan::kMaxDutyCycle,
                 "FAN_DEFAULT_DUTY_CYCLE must be between 0 and 255");
 
@@ -66,7 +69,7 @@ Fan *makeFan() {
     return &esp32Fan;
   }
 
-  static I2CFan i2cFan(fan.name, FAN_DEFAULT_DUTY_CYCLE, {fan.target, output});
+  static I2CFan i2cFan(fan.name, FAN_DEFAULT_DUTY_CYCLE, {fan.target, output, i2cFrequency});
   return &i2cFan;
 }
 } // namespace
