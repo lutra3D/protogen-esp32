@@ -4,7 +4,7 @@
 #include <ArduinoJson.h>
 
 #include "Color.hpp"
-#include "CircleDisplay.hpp"
+#include "RasterDisplay.hpp"
 
 struct Gradient
 {
@@ -17,13 +17,14 @@ public:
   explicit Gradient();
   Gradient(const Color &from, const Color &to, float angle, float midpoint);
   bool setFromHex(const String &fromHex, const String &toHex, float angle, float midpoint);
-  Color rasterize(int index, int length, const CircleDisplay &display) const;
+  Color rasterize(int index, int length, const RasterDisplay &display) const;
   void serialize(JsonVariant gradientJson) const;
   bool deserialize(const JsonObject &obj, String &error);
 
 private:
   float clampUnit(float value) const;
   uint8_t interpolateComponent(uint8_t from, uint8_t to, float factor) const;
+  Color blendAt(float position) const;
 };
 
 enum class ColorMode

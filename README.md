@@ -62,7 +62,7 @@ The firmware composes several controllers and managers:
 | Module | Responsibility |
 | --- | --- |
 | `FaceDisplay` | Renders animation files to a chained 64x32 HUB75 matrix setup. |
-| `EarController` | Drives ear LEDs (NeoPixel-compatible strip/ring). |
+| `EarController` | Applies shared brightness and ear colors to the configured NeoPixel outputs. |
 | `FanController` | Controls fan speed through PWM. |
 | `TiltController` | Reads motion/tilt data over I2C. |
 | `WebServerManager` | Serves the API and static web assets over Wi‑Fi AP mode. |
@@ -70,6 +70,30 @@ The firmware composes several controllers and managers:
 | `SettingsStorage` | Persists runtime-adjustable settings. |
 
 See `src/main.cpp` for wiring and startup order.
+
+### NeoPixel ear display configuration
+
+Define `Display_1` through `Display_4` in `src/config.hpp`. Each numbered display uses one output GPIO and can drive one panel or a daisy chain of identical panels. For example, connect the first panel's data output to the second panel's data input to run two 80-LED circles from GPIO 33.
+
+```cpp
+#define Display_1 NEOPIXEL
+#define Display_1_Name "Ears"
+#define Display_1_Type FULL_CIRCLE
+#define Display_1_CHAIN_LENGTH 2
+#define Display_1_PIN 33
+```
+
+For panels wired to separate GPIOs, give each pin its own display number. Prefix each setting with that display's number, such as `Display_2_Leds` for the second output.
+
+| Display type | Geometry |
+| --- | --- |
+| `HOLLOW_CIRCLE` | Define positive `Display_N_Leds` and `Display_N_Radius` values for the ring. |
+| `FULL_CIRCLE` or `FULL_CIRCLE_80` | 80 LEDs arranged on a 10×10 grid with serpentine rows. |
+| `MATRIX_SNAKE_16X16` | 256 LEDs in the same serpentine layout as the NeoPixel face panels. |
+
+`Display_N_Name` defaults to the slot name and `Display_N_CHAIN_LENGTH` defaults to 1. The spelling `Display_N_CHAIN_LENGHT` also works. If both spellings are defined, `CHAIN_LENGTH` takes precedence. Choose a free output GPIO for each chain. Firmware builds warn about invalid settings and skip the affected output.
+
+All panels use the existing ear brightness and emotion colors. A gradient repeats on each panel in a chain. The legacy `EAR_FULL_CIRCLE_MATRIX`, `EAR_RING_LED_COUNT`, `EAR_RING_RADIUS`, and `DATA_PIN_EARS` settings apply when no numbered display is configured.
 
 ## 🔌 Web/API endpoints
 
