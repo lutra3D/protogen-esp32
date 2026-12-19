@@ -7,6 +7,9 @@ class FanDriver;
 
 class Fan {
 public:
+  static constexpr uint8_t kDefaultDutyCycle = 100;
+  static constexpr uint32_t kDefaultEsp32Frequency = 25000; // Hz
+  static constexpr uint32_t kDefaultEmc2302Frequency = 26000; // Hz
   static constexpr int kMaxDutyCycle = 255;
 
   virtual ~Fan() = default;
@@ -24,9 +27,9 @@ public:
   bool deserialize(JsonObjectConst json);
 
 protected:
-  Fan(const char *name, uint8_t defaultDutyCycle, uint8_t minDutyCycle)
+  Fan(const char *name, uint8_t minDutyCycle)
       : name_(name), minDutyCycle_(minDutyCycle),
-        dutyCycle_(defaultDutyCycle < minDutyCycle ? minDutyCycle : defaultDutyCycle) {}
+        dutyCycle_(kDefaultDutyCycle < minDutyCycle ? minDutyCycle : kDefaultDutyCycle) {}
 
   virtual FanDriver &driver() = 0;
 

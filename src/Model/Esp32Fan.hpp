@@ -6,9 +6,8 @@
 
 class Esp32Fan final : public Fan {
 public:
-  Esp32Fan(const char *name, uint8_t defaultDutyCycle, uint8_t minDutyCycle,
-           Esp32FanDriver::Config config)
-      : Fan(name, defaultDutyCycle, minDutyCycle), driver_(config) {}
+  Esp32Fan(const char *name, uint8_t minDutyCycle, Esp32FanDriver::Config config)
+      : Fan(name, minDutyCycle), driver_(config) {}
 
 private:
   FanDriver &driver() override { return driver_; }

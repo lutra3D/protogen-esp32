@@ -6,9 +6,8 @@
 
 class I2CFan final : public Fan {
 public:
-  I2CFan(const char *name, uint8_t defaultDutyCycle, uint8_t minDutyCycle,
-         Emc2302FanDriver::Config config)
-      : Fan(name, defaultDutyCycle, minDutyCycle), driver_(config) {}
+  I2CFan(const char *name, uint8_t minDutyCycle, Emc2302FanDriver::Config config)
+      : Fan(name, minDutyCycle), driver_(config) {}
 
 private:
   FanDriver &driver() override { return driver_; }

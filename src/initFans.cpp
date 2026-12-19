@@ -62,16 +62,14 @@ Fan *makeFan() {
                 "EMC2302 PWM frequency must equal a nominal base divided by an integer from 1 to 255");
   static_assert(fan.minDuty >= 0 && fan.minDuty <= Fan::kMaxDutyCycle,
                 "FanN_MinDuty must be between 0 and 255");
-  static_assert(FAN_DEFAULT_DUTY_CYCLE >= 0 && FAN_DEFAULT_DUTY_CYCLE <= Fan::kMaxDutyCycle,
-                "FAN_DEFAULT_DUTY_CYCLE must be between 0 and 255");
 
   if (local) {
-    static Esp32Fan esp32Fan(fan.name, FAN_DEFAULT_DUTY_CYCLE, fan.minDuty,
+    static Esp32Fan esp32Fan(fan.name, fan.minDuty,
                             {fan.target, output, fan.frequency});
     return &esp32Fan;
   }
 
-  static I2CFan i2cFan(fan.name, FAN_DEFAULT_DUTY_CYCLE, fan.minDuty,
+  static I2CFan i2cFan(fan.name, fan.minDuty,
                        {fan.target, output, i2cFrequency, fan.driveMode});
   return &i2cFan;
 }

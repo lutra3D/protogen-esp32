@@ -75,7 +75,7 @@ Power the EMC2302 from 3.3 V, pull SDA and SCL up to 3.3 V, and share ground wit
 
 #### PWM frequency
 
-EMC2302 fans default to 26 kHz. `FAN_PWM_FREQUENCY` sets the ESP32 default to 25000 Hz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
+EMC2302 fans default to 26 kHz and ESP32 fans default to 25 kHz. Set `FanN_Frequency` in Hz to override the default for either driver. In the example, `Fan3_Frequency` sets Fan3 to a nominal 500 Hz by dividing its 26 kHz base by 52. Existing `X(n, frequency)` entries still work. If both settings are present, `FanN_Frequency` takes precedence. EMC2302 overrides must equal a supported nominal base (26000, 19531, 4882 or 2441 Hz) divided by an integer from 1 to 255. Unsupported requests fail compilation. ESP32 fans share an LEDC timer in pairs when their frequencies match. The compiler checks the listed fans for valid names, output pins, addresses and channel limits. Check GPIO conflicts with other peripherals separately.
 
 #### HTTP and saved settings
 
@@ -90,7 +90,7 @@ HTTP indices start at zero. The legacy `/fan` route is an alias for `/fan/0/`.
 | `PUT /fan/0/` with form field `percent=50` | Sets 50% of the usable range. The field accepts whole percentages from 0 to 100. |
 | `PUT /fan/0/` with form field `duty=198` | Sets the raw duty. A value below the configured minimum or above 255 returns HTTP 400. |
 
-`settings.json` stores a `fans` array with one raw `dutyCycle` per fan in configuration order. Missing or invalid entries, including a saved duty below a newly configured minimum, use `FAN_DEFAULT_DUTY_CYCLE` raised to the minimum if needed. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.
+`settings.json` stores a `fans` array with one raw `dutyCycle` per fan in configuration order. Missing or invalid entries, including a saved duty below a newly configured minimum, use raw duty `100` raised to the minimum if needed. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.
 
 ### 📁 File management
 

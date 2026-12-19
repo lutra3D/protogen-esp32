@@ -5,7 +5,6 @@
 
 class Emc2302FanDriver final : public FanDriver {
 public:
-  static constexpr uint16_t kDefaultFrequency = 26000;
   enum class DriveMode { OpenDrain, PushPull };
 
   struct PwmFrequency {
@@ -32,7 +31,7 @@ public:
 private:
   // Nominal base frequencies in register encoding order (datasheet Table 4-2).
   static constexpr uint16_t baseHz(uint8_t base) {
-    return base == 0 ? kDefaultFrequency : base == 1 ? 19531 : base == 2 ? 4882 : 2441;
+    return base == 0 ? 26000 : base == 1 ? 19531 : base == 2 ? 4882 : 2441;
   }
 
   static constexpr PwmFrequency selectBase(int64_t hz, uint8_t base) {
