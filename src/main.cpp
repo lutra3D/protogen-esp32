@@ -7,6 +7,7 @@
 #include "EarController.hpp"
 #include "EarDisplayInit.hpp"
 #include "EmotionState.hpp"
+#include "FanConfig.hpp"
 #include "FanController.hpp"
 #include "SettingsStorage.hpp"
 #include "TiltController.hpp"
@@ -29,7 +30,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #endif
 
 EmotionState emotionState;
-FanController fanController = initFans();
+FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
 TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);

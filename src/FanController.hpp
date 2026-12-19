@@ -21,6 +21,4 @@ private:
   size_t count_;
 };
 
-FanController initFans();
-
 #endif // FAN_CONTROLLER_HPP

@@ -14,8 +14,7 @@ void FanEndpoint::registerEndpoint(AsyncWebServer &server)
             { handleRequest(request); });
 }
 
-namespace {
-bool parseNumber(const String &text, size_t limit, size_t &result)
+bool FanEndpoint::parseNumber(const String &text, size_t limit, size_t &result)
 {
   if (text.isEmpty()) return false;
   result = 0;
@@ -27,7 +26,6 @@ bool parseNumber(const String &text, size_t limit, size_t &result)
     result = result * 10 + digit;
   }
   return true;
-}
 }
 
 void FanEndpoint::handleRequest(AsyncWebServerRequest *request)

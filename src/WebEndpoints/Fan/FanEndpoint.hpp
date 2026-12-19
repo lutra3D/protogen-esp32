@@ -13,6 +13,7 @@ public:
   void registerEndpoint(AsyncWebServer &server);
 
 private:
+  static bool parseNumber(const String &text, size_t limit, size_t &result);
   void handleRequest(AsyncWebServerRequest *request);
 
   FanController &fanController_;

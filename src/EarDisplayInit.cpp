@@ -208,7 +208,7 @@ constexpr bool isOutputPin(int64_t pin)
 
 constexpr bool isPeripheralPin(int64_t pin)
 {
-  return !FanConfig::freePin(pin, FanConfig::count) || pin == PIN_SDA || pin == PIN_SCL
+  return FanConfig::usesEsp32Pin(pin) || pin == PIN_SDA || pin == PIN_SCL
 #if !defined(ARDUINO_USB_CDC_ON_BOOT) || !ARDUINO_USB_CDC_ON_BOOT
       || pin == TX || pin == RX
 #endif
