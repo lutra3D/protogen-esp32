@@ -9,9 +9,44 @@ FanEndpoint::FanEndpoint(FanController &fanController,
 
 void FanEndpoint::registerEndpoint(AsyncWebServer &server)
 {
+  server.on("/fans", HTTP_GET, [this](AsyncWebServerRequest *request)
+            { handleList(request); });
   // ESPAsyncWebServer also matches subpaths of /fan.
   server.on("/fan", HTTP_GET | HTTP_PUT, [this](AsyncWebServerRequest *request)
             { handleRequest(request); });
+}
+
+void FanEndpoint::writeDutyState(JsonObject object, const Fan &fan)
+{
+  object["duty"] = fan.getDutyCycle();
+  object["percent"] = fan.getDutyCyclePercent();
+  object["minDuty"] = fan.getMinDutyCycle();
+}
+
+void FanEndpoint::sendJson(AsyncWebServerRequest *request, const JsonDocument &document)
+{
+  String json;
+  serializeJson(document, json);
+  request->send(200, "application/json", json);
+}
+
+void FanEndpoint::handleList(AsyncWebServerRequest *request) const
+{
+  JsonDocument document;
+  const size_t count = fanController_.count();
+  document["count"] = count;
+  JsonArray fans = document["fans"].to<JsonArray>();
+
+  for (size_t index = 0; index < count; ++index)
+  {
+    const Fan &fan = *fanController_.getFan(index);
+    JsonObject entry = fans.add<JsonObject>();
+    entry["index"] = index;
+    entry["name"] = fan.name();
+    writeDutyState(entry, fan);
+  }
+
+  sendJson(request, document);
 }
 
 bool FanEndpoint::parseNumber(const String &text, size_t limit, size_t &result)
@@ -47,12 +82,8 @@ void FanEndpoint::handleRequest(AsyncWebServerRequest *request)
     if (format && format->value() == "json")
     {
       JsonDocument document;
-      document["duty"] = fan->getDutyCycle();
-      document["percent"] = fan->getDutyCyclePercent();
-      document["minDuty"] = fan->getMinDutyCycle();
-      String json;
-      serializeJson(document, json);
-      return request->send(200, "application/json", json);
+      writeDutyState(document.to<JsonObject>(), *fan);
+      return sendJson(request, document);
     }
     return request->send(200, "text/plain", String(fan->getDutyCycle()));
   }

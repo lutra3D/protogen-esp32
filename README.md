@@ -85,6 +85,7 @@ Base URL (default AP): `http://192.168.4.1`
 | `GET` | `/emotions` | List available emotion definitions. |
 | `GET` / `POST` / `PUT` / `DELETE` | `/emotion` | Read, create, update, or delete emotion definitions. |
 | `PUT` | `/emotion/current` | Switch the active emotion. |
+| `GET` | `/fans` | List configured fans and their count. |
 | `GET` / `PUT` | `/fan`, `/fan/{number}/` | Read or update fan duty cycle. |
 | `GET` / `PUT` | `/ears` | Read or update ear LED state and brightness. |
 | `GET` | `/capabilities` | List remote-triggerable capabilities. |
