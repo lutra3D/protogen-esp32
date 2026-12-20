@@ -207,23 +207,31 @@
       min-width: 160px;
     }
 
-    .fan-list {
-      display: grid;
-      gap: 12px;
+    .fan-card {
+      padding: 12px 0;
     }
 
-    .fan-card {
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      background: rgba(255, 255, 255, 0.78);
+    .fan-card:first-child { padding-top: 0; }
+    .fan-card:last-child { padding-bottom: 0; }
+
+    .fan-card + .fan-card {
+      border-top: 1px solid var(--border);
+    }
+
+    .fan-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
     }
 
     .fan-heading {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin: 0 0 8px;
+      min-width: 0;
+      margin: 0;
       font-size: 1rem;
       overflow-wrap: anywhere;
     }
@@ -235,7 +243,12 @@
       border-radius: 50%;
       background: var(--accent-soft);
       color: var(--accent);
+      background: color-mix(in srgb, currentColor 12%, transparent);
     }
+
+    .fan-card[data-fan-index="1"] .fan-icon { color: #0e807d; }
+    .fan-card[data-fan-index="2"] .fan-icon { color: #b55c19; }
+    .fan-card[data-fan-index="3"] .fan-icon { color: #a43e85; }
 
     .fan-icon span {
       position: absolute;
@@ -287,6 +300,23 @@
       min-width: 4ch;
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+
+    .fan-saved {
+      flex: 0 0 auto;
+      color: #237237;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .fan-error {
+      margin-top: 6px;
+      color: var(--danger);
+      font-size: 0.9rem;
+    }
+
+    .fan-error:empty {
+      display: none;
     }
 
     .fan-controls button:disabled,
@@ -746,14 +776,17 @@
         <h2 id="fanHeading">Fans</h2>
         <button id="fanRefresh" class="icon-button" type="button" aria-label="Refresh fans" title="Refresh fans">↻</button>
       </div>
-      <div id="fanList" class="fan-list"></div>
+      <div id="fanList"></div>
       <div id="fanListStatus" class="status" role="status"></div>
       <template id="fanTemplate">
         <article class="fan-card">
-          <h3 class="fan-heading">
-            <span class="fan-icon" aria-hidden="true"><span></span><span></span><span></span></span>
-            <span class="fan-name"></span>
-          </h3>
+          <div class="fan-header">
+            <h3 class="fan-heading">
+              <span class="fan-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="fan-name"></span>
+            </h3>
+            <span class="fan-saved" role="status"></span>
+          </div>
           <form class="fan-controls">
             <div class="fan-speed">
               <input type="range" min="0" max="100">
@@ -761,7 +794,7 @@
             </div>
             <button type="submit">Save</button>
           </form>
-          <div class="status" role="status"></div>
+          <div class="fan-error" role="status"></div>
         </article>
       </template>
     </section>
@@ -1357,9 +1390,12 @@
         var slider = form.querySelector("input");
         var readout = form.querySelector(".fan-percent");
         var save = form.querySelector("button");
-        var status = card.querySelector(".status");
+        var saved = card.querySelector(".fan-saved");
+        var errorMessage = card.querySelector(".fan-error");
+        var savedTimeout;
         name.id = "fanName-" + fan.index;
         setText(name, fan.name);
+        card.dataset.fanIndex = fan.index;
         card.setAttribute("aria-labelledby", name.id);
         slider.setAttribute("aria-label", fan.name + " speed");
         save.setAttribute("aria-label", "Save " + fan.name + " speed");
@@ -1370,11 +1406,17 @@
           slider.setAttribute("aria-valuetext", percent);
         }
 
+        function clearSaved() {
+          clearTimeout(savedTimeout);
+          setText(saved, "");
+        }
+
         slider.value = Math.round(fan.percent);
         updateReadout();
         slider.addEventListener("input", function () {
           updateReadout();
-          setText(status, "");
+          clearSaved();
+          setText(errorMessage, "");
         });
         form.addEventListener("submit", function (event) {
           event.preventDefault();
@@ -1382,7 +1424,8 @@
           var body = new URLSearchParams({ percent: slider.value });
           slider.disabled = save.disabled = fanRefresh.disabled = true;
           pendingFanSaves += 1;
-          setText(status, "Saving…");
+          clearSaved();
+          setText(errorMessage, "");
           fetchJson("/fan/" + fan.index + "/", {
             method: "PUT",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -1390,9 +1433,10 @@
           }).then(function (updatedFan) {
             slider.value = Math.round(updatedFan.percent);
             updateReadout();
-            setText(status, "Saved");
+            setText(saved, "Saved");
+            savedTimeout = setTimeout(clearSaved, 3000);
           }).catch(function (error) {
-            setText(status, "Error: " + error.message);
+            setText(errorMessage, "Error: " + error.message);
           }).finally(function () {
             slider.disabled = save.disabled = false;
             pendingFanSaves -= 1;
