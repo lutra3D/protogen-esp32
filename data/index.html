@@ -219,26 +219,28 @@
     }
 
     .fan-header {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
       margin-bottom: 8px;
     }
 
     .fan-heading {
-      display: flex;
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
       align-items: center;
       gap: 8px;
-      min-width: 0;
       margin: 0;
       font-size: 1rem;
+    }
+
+    .fan-name {
       overflow-wrap: anywhere;
     }
 
     .fan-icon {
       position: relative;
-      flex: 0 0 28px;
       height: 28px;
       border-radius: 50%;
       background: var(--accent-soft);
@@ -303,7 +305,7 @@
     }
 
     .fan-saved {
-      flex: 0 0 auto;
+      justify-self: end;
       color: #237237;
       font-size: 0.9rem;
       font-weight: 600;
