@@ -51,7 +51,7 @@ EMC2302 fans default to 26 kHz and ESP32 fans default to 25 kHz. Set `FanN_Frequ
 
 ## Minimum duty
 
-Set `FanN_MinDuty` to the fan's measured minimum running duty in raw PWM units (0–255). It defaults to `0`. Percentage controls use that minimum for 0% and raw duty `255` for 100%. For example, with `Fan1_MinDuty 140`, 50% selects raw duty `198`. A minimum of `255` holds the fan at full duty and reports 100%. The display, web slider, and speed buttons use the same percentage scale for Fan1.
+Set `FanN_MinDuty` to the fan's measured minimum running duty in raw PWM units (0–255). It defaults to `0`. Percentage controls use that minimum for 0% and raw duty `255` for 100%. For example, with `Fan1_MinDuty 140`, 50% selects raw duty `198`. A minimum of `255` holds the fan at full duty and reports 100%. The web UI lists every configured fan, with a separate percentage slider and Save button for each. The status display and speed buttons use this scale for Fan1.
 
 ## HTTP and saved settings
 

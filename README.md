@@ -35,7 +35,7 @@ The same functionality is also exposed by HTTP endpoints for automation and exte
 
 ### 🌬️ Fan controls
 
-Control up to four fans independently using ESP32 PWM pins, EMC2302 I²C outputs, or a mix of both. Each fan can have its own PWM frequency and minimum duty. The web UI and Bluetooth speed buttons control the first fan, and the HTTP API addresses each fan individually.
+Control up to four fans independently using ESP32 PWM pins, EMC2302 I²C outputs, or a mix of both. Each fan can have its own PWM frequency and minimum duty. The web UI and HTTP API control each fan individually. Bluetooth speed buttons control the first fan.
 
 [Fan configuration](docs/fan-configuration.md)
 
