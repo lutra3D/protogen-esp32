@@ -5,8 +5,9 @@
 #include "FileManager.hpp"
 #include "DisplayManager.hpp"
 #include "EarController.hpp"
-#include "EarDisplayInit.hpp"
+#include "Configuration/Display/EarDisplayInit.hpp"
 #include "EmotionState.hpp"
+#include "Configuration/Fan/FanConfig.hpp"
 #include "FanController.hpp"
 #include "SettingsStorage.hpp"
 #include "TiltController.hpp"
@@ -29,7 +30,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #endif
 
 EmotionState emotionState;
-FanController fanController(FAN_PWM_PIN, FAN_PWM_CHANNEL, FAN_PWM_FREQUENCY, FAN_PWM_RESOLUTION);
+FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
 TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);
@@ -72,7 +73,7 @@ void setup() {
 
   fanController.begin();
 
-  initializeEarDisplays(earController);
+  EarDisplayInit::initialize(earController);
   if (!earController.begin()) {
     Serial.println(F("[E] Starting LED driver failed"));
   }

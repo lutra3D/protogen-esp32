@@ -13,8 +13,11 @@ public:
   void registerEndpoint(AsyncWebServer &server);
 
 private:
-  void handleGet(AsyncWebServerRequest *request);
-  void handlePut(AsyncWebServerRequest *request);
+  static bool parseNumber(const String &text, size_t limit, size_t &result);
+  static void sendJson(AsyncWebServerRequest *request, const JsonDocument &document, int status = 200);
+  static void sendError(AsyncWebServerRequest *request, int status, const char *message);
+  void handleList(AsyncWebServerRequest *request) const;
+  void handleRequest(AsyncWebServerRequest *request);
 
   FanController &fanController_;
   std::function<void()> onSettingsChanged_;

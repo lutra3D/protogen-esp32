@@ -207,6 +207,127 @@
       min-width: 160px;
     }
 
+    .fan-card {
+      padding: 12px 0;
+    }
+
+    .fan-card:first-child { padding-top: 0; }
+    .fan-card:last-child { padding-bottom: 0; }
+
+    .fan-card + .fan-card {
+      border-top: 1px solid var(--border);
+    }
+
+    .fan-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max-content;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .fan-heading {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .fan-name {
+      overflow-wrap: anywhere;
+    }
+
+    .fan-icon {
+      position: relative;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      background: color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    .fan-card[data-fan-index="1"] .fan-icon { color: #0e807d; }
+    .fan-card[data-fan-index="2"] .fan-icon { color: #b55c19; }
+    .fan-card[data-fan-index="3"] .fan-icon { color: #a43e85; }
+
+    .fan-icon span {
+      position: absolute;
+      inset: 0;
+    }
+
+    .fan-icon span:nth-child(2) { transform: rotate(120deg); }
+    .fan-icon span:nth-child(3) { transform: rotate(240deg); }
+
+    .fan-icon span::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 12px;
+      width: 7px;
+      height: 10px;
+      border-radius: 70% 55% 65% 30%;
+      background: currentColor;
+      transform: rotate(22deg);
+    }
+
+    .fan-icon::after {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .fan-controls {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .fan-speed {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fan-speed input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      margin: 0;
+    }
+
+    .fan-percent {
+      min-width: 4ch;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fan-saved {
+      justify-self: end;
+      color: #237237;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .fan-error {
+      margin-top: 6px;
+      color: var(--danger);
+      font-size: 0.9rem;
+    }
+
+    .fan-error:empty {
+      display: none;
+    }
+
+    .fan-controls button:disabled,
+    #fanRefresh:disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none;
+    }
+
     .icon-button {
       width: 38px;
       height: 38px;
@@ -518,6 +639,15 @@
         text-align: left;
       }
 
+      .fan-controls {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+      }
+
+      .fan-controls button {
+        justify-self: end;
+      }
+
       .file-actions {
         flex-direction: row;
       }
@@ -643,19 +773,32 @@
       <div id="filesStatus" class="status"></div>
     </section>
 
-    <section>
-      <h2>Fan</h2>
-      <div class="display-row">
-        <div class="value-display">Duty: <span id="fanDuty" class="value">--</span> | Percent: <span id="fanPercent" class="value">--</span>%</div>
-        <button id="fanRefresh" class="icon-button" type="button" aria-label="Refresh fan" title="Refresh">↻</button>
+    <section aria-labelledby="fanHeading">
+      <div class="section-header">
+        <h2 id="fanHeading">Fans</h2>
+        <button id="fanRefresh" class="icon-button" type="button" aria-label="Refresh fans" title="Refresh fans">↻</button>
       </div>
-      <div class="row">
-        <label for="fanSlider">Speed (%)</label>
-        <input id="fanSlider" type="range" min="0" max="100" value="0">
-        <span id="fanSliderValue" class="value">0%</span>
-        <button id="fanApply" type="button">Apply</button>
-      </div>
-      <div id="fanStatus" class="status"></div>
+      <div id="fanList"></div>
+      <div id="fanListStatus" class="status" role="status"></div>
+      <template id="fanTemplate">
+        <article class="fan-card">
+          <div class="fan-header">
+            <h3 class="fan-heading">
+              <span class="fan-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="fan-name"></span>
+            </h3>
+            <span class="fan-saved" role="status"></span>
+          </div>
+          <form class="fan-controls">
+            <div class="fan-speed">
+              <input type="range" min="0" max="100">
+              <span class="fan-percent value" aria-hidden="true"></span>
+            </div>
+            <button type="submit">Save</button>
+          </form>
+          <div class="fan-error" role="status"></div>
+        </article>
+      </template>
     </section>
 
     <section>
@@ -770,11 +913,11 @@
       var emotionGradientMidpoint = $("emotionGradientMidpoint");
       var emotionGradientMidpointValue = $("emotionGradientMidpointValue");
       var emotionGradientPreview = $("emotionGradientPreview");
-      var fanDuty = $("fanDuty");
-      var fanPercent = $("fanPercent");
-      var fanSlider = $("fanSlider");
-      var fanSliderValue = $("fanSliderValue");
-      var fanStatus = $("fanStatus");
+      var fanList = $("fanList");
+      var fanListStatus = $("fanListStatus");
+      var fanRefresh = $("fanRefresh");
+      var fanTemplate = $("fanTemplate");
+      var pendingFanSaves = 0;
       var earBrightness = $("earBrightness");
       var earBrightnessText = $("earBrightnessText");
       var earBrightnessValue = $("earBrightnessValue");
@@ -803,10 +946,6 @@
         }
       });
 
-      fanSlider.addEventListener("input", function () {
-        setText(fanSliderValue, fanSlider.value + "%");
-      });
-
       earBrightness.addEventListener("input", function () {
         setText(earBrightnessValue, earBrightness.value + "%");
       });
@@ -823,7 +962,18 @@
       function fetchJson(url, options) {
         return fetch(url, options).then(function (response) {
           return response.text().then(function (text) {
-            if (!response.ok) { throw new Error(text || response.statusText); }
+            if (!response.ok) {
+              var message = text || response.statusText;
+              try {
+                var payload = JSON.parse(text);
+                if (payload && typeof payload.error === "string") {
+                  message = payload.error;
+                }
+              } catch (error) {
+                // Plain-text responses already supply the error message.
+              }
+              throw new Error(message);
+            }
             if (!text) { return []; }
             try {
               return JSON.parse(text);
@@ -1235,35 +1385,88 @@
         });
       }
 
-      function refreshFan() {
-        fetchText("/fan").then(function (dutyString) {
-          var duty = parseInt(dutyString, 10);
-          var percent = isFinite(duty) ? Math.round(duty * 100 / 255) : NaN;
-          setText(fanDuty, isFinite(duty) ? duty : "--");
-          setText(fanPercent, isFinite(percent) ? percent : "--");
-          if (isFinite(percent)) {
-            fanSlider.value = percent;
-            setText(fanSliderValue, percent + "%");
-          }
-          setText(fanStatus, "");
-        }).catch(function (error) {
-          setText(fanStatus, "Error: " + error.message);
+      function createFanCard(fan) {
+        var card = fanTemplate.content.firstElementChild.cloneNode(true);
+        var name = card.querySelector(".fan-name");
+        var form = card.querySelector("form");
+        var slider = form.querySelector("input");
+        var readout = form.querySelector(".fan-percent");
+        var save = form.querySelector("button");
+        var saved = card.querySelector(".fan-saved");
+        var errorMessage = card.querySelector(".fan-error");
+        var savedTimeout;
+        name.id = "fanName-" + fan.index;
+        setText(name, fan.name);
+        card.dataset.fanIndex = fan.index;
+        card.setAttribute("aria-labelledby", name.id);
+        slider.setAttribute("aria-label", fan.name + " speed");
+        save.setAttribute("aria-label", "Save " + fan.name + " speed");
+
+        function updateReadout() {
+          var percent = slider.value + "%";
+          setText(readout, percent);
+          slider.setAttribute("aria-valuetext", percent);
+        }
+
+        function clearSaved() {
+          clearTimeout(savedTimeout);
+          setText(saved, "");
+        }
+
+        slider.value = Math.round(fan.percent);
+        updateReadout();
+        slider.addEventListener("input", function () {
+          updateReadout();
+          clearSaved();
+          setText(errorMessage, "");
         });
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          if (save.disabled) { return; }
+          var body = new URLSearchParams({ percent: slider.value });
+          slider.disabled = save.disabled = fanRefresh.disabled = true;
+          pendingFanSaves += 1;
+          clearSaved();
+          setText(errorMessage, "");
+          fetchJson("/fan/" + fan.index + "/", {
+            method: "PUT",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body
+          }).then(function (updatedFan) {
+            slider.value = Math.round(updatedFan.percent);
+            updateReadout();
+            setText(saved, "Saved");
+            savedTimeout = setTimeout(clearSaved, 3000);
+          }).catch(function (error) {
+            setText(errorMessage, "Error: " + error.message);
+          }).finally(function () {
+            slider.disabled = save.disabled = false;
+            pendingFanSaves -= 1;
+            fanRefresh.disabled = pendingFanSaves > 0;
+          });
+        });
+        return card;
       }
 
-      function applyFan() {
-        var percent = parseInt(fanSlider.value, 10) || 0;
-        var duty = Math.round(percent * 255 / 100);
-        var body = new URLSearchParams({ duty: String(duty) });
-        fetchText("/fan", {
-          method: "PUT",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: body
-        }).then(function (text) {
-          setText(fanStatus, text);
-          refreshFan();
+      function refreshFans() {
+        if (fanRefresh.disabled) { return; }
+        fanRefresh.disabled = true;
+        var existingControls = fanList.querySelectorAll("input, button");
+        existingControls.forEach(function (control) { control.disabled = true; });
+        setText(fanListStatus, "Loading fans…");
+        fetchJson("/fans").then(function (data) {
+          if (!data || !Array.isArray(data.fans)) {
+            throw new Error("Invalid fan list");
+          }
+          var cards = document.createDocumentFragment();
+          data.fans.forEach(function (fan) { cards.appendChild(createFanCard(fan)); });
+          fanList.replaceChildren(cards);
+          setText(fanListStatus, data.fans.length ? "" : "No fans configured.");
         }).catch(function (error) {
-          setText(fanStatus, "Error: " + error.message);
+          setText(fanListStatus, "Error: " + error.message);
+        }).finally(function () {
+          existingControls.forEach(function (control) { control.disabled = false; });
+          fanRefresh.disabled = false;
         });
       }
 
@@ -1629,8 +1832,7 @@
         }
       });
 
-      $("fanRefresh").addEventListener("click", refreshFan);
-      $("fanApply").addEventListener("click", applyFan);
+      fanRefresh.addEventListener("click", refreshFans);
       $("earRefresh").addEventListener("click", refreshEars);
       $("earApply").addEventListener("click", applyEars);
       $("heapRefresh").addEventListener("click", refreshHeap);
@@ -1646,7 +1848,7 @@
         renderEmotionList();
         setText(emotionStatus, "");
       });
-      refreshFan();
+      refreshFans();
       refreshEars();
       refreshHeap();
       refreshGyro();

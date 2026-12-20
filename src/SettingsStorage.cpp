@@ -62,17 +62,31 @@ bool SettingsStorage::load()
     emotionState_.setCurrentEmotion(document["currentEmotion"].as<String>());
   }
 
-  if (document["fan"].is<JsonObject>())
+  const JsonArrayConst savedFans = document["fans"].as<JsonArrayConst>();
+  if (!savedFans.isNull())
   {
-    JsonObject fan = document["fan"].as<JsonObject>();
-    if (fan["dutyCycle"].is<int>())
+    for (size_t i = 0; i < fanController_.count() && i < savedFans.size(); ++i)
     {
-      const int dutyCycle = fan["dutyCycle"].as<int>();
-      if (!fanController_.setDutyCycle(dutyCycle))
-      {
-        Serial.printf("[E] Invalid fan dutyCycle in settings: %d\n", dutyCycle);
-        return false;
-      }
+      if (!fanController_.getFan(i)->deserialize(savedFans[i].as<JsonObjectConst>()))
+        Serial.printf("[W] Could not restore duty cycle for fan %u\n", unsigned(i));
+    }
+  }
+  else if (document["fan"].is<JsonObject>())
+  {
+    // Migrate settings written by the original and the first multi-fan versions.
+    const JsonObjectConst legacyFan = document["fan"].as<JsonObjectConst>();
+    if (!legacyFan["dutyCycle"].isNull() &&
+        !fanController_.getFan(0)->deserialize(legacyFan))
+    {
+      Serial.println(F("[W] Could not restore duty cycle for fan 0"));
+    }
+
+    const JsonArrayConst extra = legacyFan["additionalDutyCycles"].as<JsonArrayConst>();
+    for (size_t i = 1; i < fanController_.count() && i <= extra.size(); ++i)
+    {
+      const JsonVariantConst dutyCycle = extra[i - 1];
+      if (!dutyCycle.is<int>() || !fanController_.setDutyCycle(dutyCycle.as<int>(), i))
+        Serial.printf("[W] Could not restore duty cycle for fan %u\n", unsigned(i));
     }
   }
 
@@ -108,8 +122,11 @@ bool SettingsStorage::save() const
 
   document["currentEmotion"] = emotionState_.getCurrentEmotion();
 
-  JsonObject fanObject = document["fan"].to<JsonObject>();
-  fanObject["dutyCycle"] = fanController_.getDutyCycle();
+  JsonArray fans = document["fans"].to<JsonArray>();
+  for (size_t i = 0; i < fanController_.count(); ++i)
+  {
+    fanController_.getFan(i)->serialize(fans.add<JsonObject>());
+  }
 
   File file = LittleFS.open(kSettingsPath, FILE_WRITE);
   if (!file)

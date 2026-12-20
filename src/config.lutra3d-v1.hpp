@@ -12,26 +12,25 @@ constexpr char BLE_NAME[] = "Proto";
 constexpr char WIFI_NAME[] = "Proto";
 constexpr char WIFI_PASS[] = "Test123456!";
 
-// HUB75 P3 Display configuration
+// HUB75 P3 MAtrix face Display configuration
 #define PANEL_RES_X 64
 #define PANEL_RES_Y 32
 #define PANEL_CHAIN 2
 
-// Neopixel matrix configuration
-// Uncomment to use two Neopixel face panels instead of HUB75.
-//#define FACE_NEOPIXEL_PANEL_WIDTH 16 // Width of each Neopixel matrix panel
-//#define FACE_NEOPIXEL_PANEL_HEIGHT 16 // Height of each Neopixel matrix panel
-//#define FACE_NEOPIXEL_OUT_L 32 // GPIO pin for left Neopixel matrix
-//#define FACE_NEOPIXEL_OUT_R 33 // GPIO pin for right Neopixel matrix
-
 // Fan configuration
-constexpr uint8_t FAN_PWM_PIN = 35;
-constexpr uint8_t FAN_PWM_CHANNEL = 0;
-constexpr uint32_t FAN_PWM_FREQUENCY = 25000;
-constexpr uint8_t FAN_PWM_RESOLUTION = 8;
+#define Fan1 I2C_PWM
+#define Fan1_Name "Front"
+#define Fan1_Address 0x2F
+#define Fan1_Frequency 125
+#define Fan1_DriveMode I2C_PUSH_PULL
+
+#define Fan2 I2C_PWM
+#define Fan2_Name "Side"
+#define Fan2_Address 0x2F
+#define Fan2_Frequency 125
+#define Fan2_DriveMode I2C_PUSH_PULL
 
 // Ear LED configuration
-// Lutra3D headphone display v1 - 80 LED full circle matrix
 #define Display_1 NEOPIXEL
 #define Display_1_Name "Ear L"
 #define Display_1_Type FULL_CIRCLE_80

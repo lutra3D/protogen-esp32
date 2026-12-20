@@ -1,10 +1,55 @@
 @baseUrl = http://192.168.4.1
 
-### Read the current fan duty cycle
-GET {{baseUrl}}/fan
+### List configured fans. The count equals the length of the fans array.
+GET {{baseUrl}}/fans
 
-### Set the fan duty cycle to 50%
-PUT {{baseUrl}}/fan
+### Read the first fan's state as JSON
+GET {{baseUrl}}/fan/0/
+
+### Set the first fan to full duty and return its updated state as JSON
+PUT {{baseUrl}}/fan/0/
 Content-Type: application/x-www-form-urlencoded
 
-duty=50
+duty=255
+
+### The former unindexed route returns 404
+GET {{baseUrl}}/fan
+
+### Update the second fan only (requires Fan2 and a minimum of 128 or lower)
+PUT {{baseUrl}}/fan/1/
+Content-Type: application/x-www-form-urlencoded
+
+duty=128
+
+### Expect 128 after the previous PUT
+GET {{baseUrl}}/fan/1/
+
+### Invalid index returns 404
+GET {{baseUrl}}/fan/invalid/
+
+### Invalid duty returns 400
+PUT {{baseUrl}}/fan/0/
+Content-Type: application/x-www-form-urlencoded
+
+duty=256
+
+### Set the first fan to its configured minimum
+PUT {{baseUrl}}/fan/0/
+Content-Type: application/x-www-form-urlencoded
+
+percent=0
+
+### Expect duty to equal minDuty, and percent to be 0 (100 if minDuty is 255)
+GET {{baseUrl}}/fan/0/
+
+### Raw duty below a nonzero minimum returns 400
+PUT {{baseUrl}}/fan/0/
+Content-Type: application/x-www-form-urlencoded
+
+duty=0
+
+### Percentage outside the usable range returns 400
+PUT {{baseUrl}}/fan/0/
+Content-Type: application/x-www-form-urlencoded
+
+percent=101

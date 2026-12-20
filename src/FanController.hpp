@@ -1,25 +1,24 @@
 #ifndef FAN_CONTROLLER_HPP
 #define FAN_CONTROLLER_HPP
 
-#include <Arduino.h>
+#include "Model/Fan.hpp"
 
 class FanController {
 public:
-  FanController(uint8_t pwmPin, uint8_t channel, uint32_t frequency, uint8_t resolution);
-
+  FanController(Fan *const *fans, size_t count) : fans_(fans), count_(count) {}
   void begin();
-  bool setDutyCycle(int dutyCycle);
-  bool setDutyCyclePercent(float percent);
-  int getDutyCycle() const;
-  int getMaxDutyCycle() const;
-  float getDutyCyclePercent() const;
+  Fan *getFan(size_t index) { return index < count_ ? fans_[index] : nullptr; }
+  const Fan *getFan(size_t index) const { return index < count_ ? fans_[index] : nullptr; }
+  size_t count() const { return count_; }
+  bool setDutyCycle(int dutyCycle, size_t index = 0);
+  bool setDutyCyclePercent(float percent, size_t index = 0);
+  int getDutyCycle(size_t index = 0) const;
+  int getMaxDutyCycle() const { return Fan::kMaxDutyCycle; }
+  float getDutyCyclePercent(size_t index = 0) const;
 
 private:
-  uint8_t pwmPin_;
-  uint8_t channel_;
-  uint32_t frequency_;
-  uint8_t resolution_;
-  int dutyCycle_;
+  Fan *const *fans_;
+  size_t count_;
 };
 
 #endif // FAN_CONTROLLER_HPP
