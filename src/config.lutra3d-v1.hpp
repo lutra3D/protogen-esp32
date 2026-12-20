@@ -12,28 +12,25 @@ constexpr char BLE_NAME[] = "Proto";
 constexpr char WIFI_NAME[] = "Proto";
 constexpr char WIFI_PASS[] = "Test123456!";
 
-// HUB75 P3 Display configuration
+// HUB75 P3 MAtrix face Display configuration
 #define PANEL_RES_X 64
 #define PANEL_RES_Y 32
 #define PANEL_CHAIN 2
 
-// Neopixel matrix configuration
-// Uncomment to use two Neopixel face panels instead of HUB75.
-//#define FACE_NEOPIXEL_PANEL_WIDTH 16 // Width of each Neopixel matrix panel
-//#define FACE_NEOPIXEL_PANEL_HEIGHT 16 // Height of each Neopixel matrix panel
-//#define FACE_NEOPIXEL_OUT_L 32 // GPIO pin for left Neopixel matrix
-//#define FACE_NEOPIXEL_OUT_R 33 // GPIO pin for right Neopixel matrix
-
 // Fan configuration
-#define Fan1 ESP32_PWM
+#define Fan1 I2C_PWM
 #define Fan1_Name "Front"
-// #define Fan1_Frequency 25000 // Optional PWM frequency in Hz.
-// #define Fan1_MinDuty 140 // Optional minimum raw duty from 0 to 255.
-// #define Fan1_DriveMode I2C_PUSH_PULL // EMC2302 only. Defaults to I2C_OPEN_DRAIN.
-#define Fan1_Pin 35 // Input-only on classic ESP32. Select an output GPIO before use.
+#define Fan1_Address 0x2F
+#define Fan1_Frequency 125
+#define Fan1_DriveMode I2C_PUSH_PULL
+
+#define Fan2 I2C_PWM
+#define Fan2_Name "Side"
+#define Fan2_Address 0x2F
+#define Fan2_Frequency 125
+#define Fan2_DriveMode I2C_PUSH_PULL
 
 // Ear LED configuration
-// Lutra3D headphone display v1 - 80 LED full circle matrix
 #define Display_1 NEOPIXEL
 #define Display_1_Name "Ear L"
 #define Display_1_Type FULL_CIRCLE_80

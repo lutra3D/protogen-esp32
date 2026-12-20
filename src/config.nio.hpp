@@ -3,20 +3,16 @@
 
 #include <Arduino.h>
 
+//Config for lutra3d nio board with ESP32-WROOM-32
+
 // Bluetooth LE configuration
-constexpr char BLE_NAME[] = "Proto";
+constexpr char BLE_NAME[] = "Nio Proto";
 
 // Wi-Fi configuration
-constexpr char WIFI_NAME[] = "Proto";
+constexpr char WIFI_NAME[] = "Nio Proto";
 constexpr char WIFI_PASS[] = "Test123456!";
 
-// HUB75 P3 Display configuration
-//#define PANEL_RES_X 64
-//#define PANEL_RES_Y 32
-//#define PANEL_CHAIN 2
-
-// Neopixel matrix configuration
-// Uncomment to use two Neopixel face panels instead of HUB75.
+// Neopixel face matrix configuration
 #define FACE_NEOPIXEL_PANEL_WIDTH 16 // Width of each Neopixel matrix panel
 #define FACE_NEOPIXEL_PANEL_HEIGHT 16 // Height of each Neopixel matrix panel
 #define FACE_NEOPIXEL_OUT_L 32 // GPIO pin for left Neopixel matrix
@@ -24,19 +20,20 @@ constexpr char WIFI_PASS[] = "Test123456!";
 
 // Fan configuration
 #define Fan1 ESP32_PWM
-#define Fan1_Name "Front"
-// #define Fan1_Frequency 25000 // Optional PWM frequency in Hz.
-// #define Fan1_MinDuty 140 // Optional minimum raw duty from 0 to 255.
-// #define Fan1_DriveMode I2C_PUSH_PULL // EMC2302 only. Defaults to I2C_OPEN_DRAIN.
-#define Fan1_Pin 26
+#define Fan1_Name "Fan L"
+#define Fan1_Pin 25
+
+#define Fan2 ESP32_PWM
+#define Fan2_Name "Fan R"
+#define Fan2_Pin 26
 
 // Ear LED configuration
 // Two identical hollow circles share this NeoPixel output.
 #define Display_1 NEOPIXEL
 #define Display_1_Name "Ears"
 #define Display_1_Type HOLLOW_CIRCLE
-#define Display_1_Leds 16
-#define Display_1_Radius 61.0f
+#define Display_1_Leds 12
+#define Display_1_Radius 50.0f
 #define Display_1_CHAIN_LENGTH 2
 #define Display_1_PIN 27
 
