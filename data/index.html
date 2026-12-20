@@ -823,7 +823,18 @@
       function fetchJson(url, options) {
         return fetch(url, options).then(function (response) {
           return response.text().then(function (text) {
-            if (!response.ok) { throw new Error(text || response.statusText); }
+            if (!response.ok) {
+              var message = text || response.statusText;
+              try {
+                var payload = JSON.parse(text);
+                if (payload && typeof payload.error === "string") {
+                  message = payload.error;
+                }
+              } catch (error) {
+                // Plain-text responses already supply the error message.
+              }
+              throw new Error(message);
+            }
             if (!text) { return []; }
             try {
               return JSON.parse(text);
@@ -1235,16 +1246,20 @@
         });
       }
 
+      function renderFan(fan) {
+        var duty = fan.duty;
+        var percent = Math.round(fan.percent);
+        setText(fanDuty, isFinite(duty) ? duty : "--");
+        setText(fanPercent, isFinite(percent) ? percent : "--");
+        if (isFinite(percent)) {
+          fanSlider.value = percent;
+          setText(fanSliderValue, percent + "%");
+        }
+      }
+
       function refreshFan() {
-        fetchJson("/fan?format=json").then(function (fan) {
-          var duty = fan.duty;
-          var percent = Math.round(fan.percent);
-          setText(fanDuty, isFinite(duty) ? duty : "--");
-          setText(fanPercent, isFinite(percent) ? percent : "--");
-          if (isFinite(percent)) {
-            fanSlider.value = percent;
-            setText(fanSliderValue, percent + "%");
-          }
+        fetchJson("/fan/0/").then(function (fan) {
+          renderFan(fan);
           setText(fanStatus, "");
         }).catch(function (error) {
           setText(fanStatus, "Error: " + error.message);
@@ -1254,13 +1269,13 @@
       function applyFan() {
         var percent = parseInt(fanSlider.value, 10) || 0;
         var body = new URLSearchParams({ percent: String(percent) });
-        fetchText("/fan", {
+        fetchJson("/fan/0/", {
           method: "PUT",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: body
-        }).then(function (text) {
-          setText(fanStatus, text);
-          refreshFan();
+        }).then(function (fan) {
+          renderFan(fan);
+          setText(fanStatus, "Set PWM to " + fan.duty);
         }).catch(function (error) {
           setText(fanStatus, "Error: " + error.message);
         });

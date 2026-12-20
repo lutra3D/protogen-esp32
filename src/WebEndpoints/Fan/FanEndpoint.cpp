@@ -11,16 +11,22 @@ void FanEndpoint::registerEndpoint(AsyncWebServer &server)
 {
   server.on("/fans", HTTP_GET, [this](AsyncWebServerRequest *request)
             { handleList(request); });
-  // ESPAsyncWebServer also matches subpaths of /fan.
-  server.on("/fan", HTTP_GET | HTTP_PUT, [this](AsyncWebServerRequest *request)
+  server.on("/fan/*", HTTP_GET | HTTP_PUT, [this](AsyncWebServerRequest *request)
             { handleRequest(request); });
 }
 
-void FanEndpoint::sendJson(AsyncWebServerRequest *request, const JsonDocument &document)
+void FanEndpoint::sendJson(AsyncWebServerRequest *request, const JsonDocument &document, int status)
 {
   String json;
   serializeJson(document, json);
-  request->send(200, "application/json", json);
+  request->send(status, "application/json", json);
+}
+
+void FanEndpoint::sendError(AsyncWebServerRequest *request, int status, const char *message)
+{
+  JsonDocument document;
+  document["error"] = message;
+  sendJson(request, document, status);
 }
 
 void FanEndpoint::handleList(AsyncWebServerRequest *request) const
@@ -59,44 +65,37 @@ void FanEndpoint::handleRequest(AsyncWebServerRequest *request)
 {
   size_t index = 0;
   const String &path = request->url();
-  if (path != "/fan" &&
-      (!path.startsWith("/fan/") || !path.endsWith("/") || path.length() < 7 ||
-       !parseNumber(path.substring(5, path.length() - 1), fanController_.count(), index)))
-    return request->send(404, "text/plain", "Unknown fan");
+  if (!path.endsWith("/") || path.length() < 7 ||
+      !parseNumber(path.substring(5, path.length() - 1), fanController_.count(), index))
+    return sendError(request, 404, "Unknown fan");
 
   const Fan *fan = fanController_.getFan(index);
   if (!fan)
-    return request->send(404, "text/plain", "Unknown fan");
+    return sendError(request, 404, "Unknown fan");
 
-  if (request->method() == HTTP_GET)
+  const bool write = request->method() == HTTP_PUT;
+  if (write)
   {
-    const auto *format = request->getParam("format");
-    if (format && format->value() == "json")
-    {
-      JsonDocument document;
-      fan->serialize(document.to<JsonObject>(), Fan::JsonFormat::Api);
-      return sendJson(request, document);
-    }
-    return request->send(200, "text/plain", String(fan->getDutyCycle()));
+    const auto *duty = request->getParam("duty", true);
+    const auto *percent = request->getParam("percent", true);
+    if (bool(duty) == bool(percent))
+      return sendError(request, 400, "Specify either duty or percent");
+
+    size_t value;
+    if (!parseNumber((percent ? percent : duty)->value(),
+                     percent ? 100 : fanController_.getMaxDutyCycle(), value) ||
+        (duty && value < size_t(fan->getMinDutyCycle())))
+      return sendError(request, 400, "Invalid duty cycle");
+
+    const bool updated = percent ? fanController_.setDutyCyclePercent(value, index)
+                                 : fanController_.setDutyCycle(value, index);
+    if (!updated)
+      return sendError(request, 503, "Fan write failed");
   }
 
-  const auto *duty = request->getParam("duty", true);
-  const auto *percent = request->getParam("percent", true);
-  if (bool(duty) == bool(percent))
-    return request->send(400, "text/plain", F("Specify either duty or percent"));
-
-  size_t value;
-  if (!parseNumber((percent ? percent : duty)->value(),
-                   percent ? 100 : fanController_.getMaxDutyCycle(), value) ||
-      (duty && value < size_t(fan->getMinDutyCycle())))
-    return request->send(400, "text/plain", F("Invalid duty cycle"));
-
-  const bool updated = percent ? fanController_.setDutyCyclePercent(value, index)
-                               : fanController_.setDutyCycle(value, index);
-  if (!updated)
-    return request->send(503, "text/plain", "Fan write failed");
-
-  request->send(200, "text/plain", "Set PWM to: " + String(fan->getDutyCycle()));
-  if (onSettingsChanged_)
+  JsonDocument document;
+  fan->serialize(document.to<JsonObject>(), Fan::JsonFormat::Api);
+  sendJson(request, document);
+  if (write && onSettingsChanged_)
     onSettingsChanged_();
 }

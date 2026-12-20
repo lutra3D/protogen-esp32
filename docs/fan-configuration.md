@@ -55,14 +55,13 @@ Set `FanN_MinDuty` to the fan's measured minimum running duty in raw PWM units (
 
 ## HTTP and saved settings
 
-HTTP indices start at zero. The legacy `/fan` route is an alias for `/fan/0/`.
+HTTP indices start at zero. Use `/fan/0/` for the first fan. Each indexed request returns JSON, including errors under the `error` field.
 
 | Request | Behavior |
 |---|---|
 | `GET /fans` | Returns the configured fan `count` and a `fans` array in configuration order. Each entry has `index`, `name`, `duty`, `percent`, and `minDuty`. |
-| `GET /fan/0/` | Returns the raw duty as plain text. |
-| `GET /fan/0/?format=json` | Returns `name`, `duty`, `percent`, and `minDuty` as JSON. The percentage reflects the actual raw duty after rounding to a PWM step. |
-| `PUT /fan/0/` with form field `percent=50` | Sets 50% of the usable range. The field accepts whole percentages from 0 to 100. |
-| `PUT /fan/0/` with form field `duty=198` | Sets the raw duty. A value below the configured minimum or above 255 returns HTTP 400. |
+| `GET /fan/0/` | Returns `name`, `duty`, `percent`, and `minDuty`. The percentage reflects the actual raw duty after rounding to a PWM step. |
+| `PUT /fan/0/` with form field `percent=50` | Sets 50% of the usable range and returns the updated state. The field accepts whole percentages from 0 to 100. |
+| `PUT /fan/0/` with form field `duty=198` | Sets the raw duty and returns the updated state. A value below the configured minimum or above 255 returns HTTP 400. |
 
 `settings.json` stores a `fans` array with one raw `dutyCycle` per fan in configuration order. Missing or invalid entries, including a saved duty below a newly configured minimum, use raw duty `100` raised to the minimum if needed. Older `fan` settings migrate to `fans` on the next save. Reordering fans also reassigns saved values.

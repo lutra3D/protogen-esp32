@@ -3,17 +3,17 @@
 ### List configured fans. The count equals the length of the fans array.
 GET {{baseUrl}}/fans
 
-### Read the current fan duty cycle
-GET {{baseUrl}}/fan
+### Read the first fan's state as JSON
+GET {{baseUrl}}/fan/0/
 
-### Set the raw fan duty cycle to 255
-PUT {{baseUrl}}/fan
+### Set the first fan to full duty and return its updated state as JSON
+PUT {{baseUrl}}/fan/0/
 Content-Type: application/x-www-form-urlencoded
 
 duty=255
 
-### Same value as GET /fan
-GET {{baseUrl}}/fan/0/
+### The former unindexed route returns 404
+GET {{baseUrl}}/fan
 
 ### Update the second fan only (requires Fan2 and a minimum of 128 or lower)
 PUT {{baseUrl}}/fan/1/
@@ -40,7 +40,7 @@ Content-Type: application/x-www-form-urlencoded
 percent=0
 
 ### Expect duty to equal minDuty, and percent to be 0 (100 if minDuty is 255)
-GET {{baseUrl}}/fan/0/?format=json
+GET {{baseUrl}}/fan/0/
 
 ### Raw duty below a nonzero minimum returns 400
 PUT {{baseUrl}}/fan/0/
