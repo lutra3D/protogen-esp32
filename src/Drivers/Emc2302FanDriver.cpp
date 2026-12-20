@@ -92,7 +92,7 @@ bool Emc2302FanDriver::begin() {
   }
 
   const uint8_t channelBit = 1U << config_.channel;
-  const bool pushPull = config_.driveMode == DriveMode::PushPull;
+  const bool pushPull = config_.driveMode == Emc2302DriveMode::PushPull;
   // The polarity and output mode registers are shared by both channels.
   if (!writeRegisterField(kPwmPolarityRegister, channelBit, 0) ||
       !writeRegisterField(kPwmOutputConfigurationRegister,

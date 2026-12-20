@@ -1,36 +1,39 @@
 #include "FanConfig.hpp"
+#include "Configuration/OutputPinConfig.hpp"
 #include "FanController.hpp"
 #include "Model/Esp32Fan.hpp"
 #include "Model/I2CFan.hpp"
 
 constexpr int FanConfig::i2cChannel(int address, size_t preceding) {
   return preceding == 0 ? 0 : i2cChannel(address, preceding - 1) +
-      (fanAt(preceding - 1).driver == Driver::Emc2302 && fanAt(preceding - 1).target == address ? 1 : 0);
+      (fanAt(preceding - 1).driver == FanDriverType::Emc2302 && fanAt(preceding - 1).target == address ? 1 : 0);
 }
 
 constexpr int FanConfig::esp32FanCount(int64_t frequency, size_t length) {
   return length == 0 ? 0 : esp32FanCount(frequency, length - 1) +
-      (fanAt(length - 1).driver == Driver::Esp32 && fanAt(length - 1).frequency == frequency ? 1 : 0);
+      (fanAt(length - 1).driver == FanDriverType::Esp32 && fanAt(length - 1).frequency == frequency ? 1 : 0);
 }
 
 // Adjacent LEDC channels share a timer. Keep each frequency's channels
 // together and reserve a full pair for the last fan if its group is odd.
 constexpr int FanConfig::esp32GroupSize(size_t index) {
-  return fanAt(index).driver == Driver::Esp32 && esp32FanCount(fanAt(index).frequency, index) == 0
+  return fanAt(index).driver == FanDriverType::Esp32 && esp32FanCount(fanAt(index).frequency, index) == 0
       ? 2 * ((esp32FanCount(fanAt(index).frequency, fanCount()) + 1) / 2)
       : 0;
 }
 
 constexpr int FanConfig::esp32GroupStart(int64_t frequency, size_t index) {
-  return fanAt(index).driver == Driver::Esp32 && fanAt(index).frequency == frequency
+  return fanAt(index).driver == FanDriverType::Esp32 && fanAt(index).frequency == frequency
       ? 0
       : esp32GroupSize(index) + esp32GroupStart(frequency, index + 1);
 }
 
 constexpr bool FanConfig::validPin(int pin) {
-  return pin >= 0 && pin <= 33 && (pin < 6 || pin > 11) &&
-      pin != 20 && pin != 24 && (pin < 28 || pin > 31) &&
-      pin != PIN_SDA && pin != PIN_SCL;
+  return OutputPinConfig::isOutput(pin) && !OutputPinConfig::isI2cPin(pin)
+#ifdef CONFIG_IDF_TARGET_ESP32
+      && pin != 20 // GPIO 20 is unavailable on the classic ESP32.
+#endif
+      ;
 }
 
 constexpr bool FanConfig::consecutive(size_t length) {
@@ -39,8 +42,8 @@ constexpr bool FanConfig::consecutive(size_t length) {
 
 template<size_t Number>
 Fan *FanConfig::makeFan() {
-  constexpr Config fan = fanAt(Number - 1);
-  constexpr bool local = fan.driver == Driver::Esp32;
+  constexpr FanConfigEntry fan = fanAt(Number - 1);
+  constexpr bool local = fan.driver == FanDriverType::Esp32;
   constexpr auto i2cFrequency = Emc2302FanDriver::pwmFrequency(fan.frequency);
   constexpr int output = local
       ? esp32GroupStart(fan.frequency) + esp32FanCount(fan.frequency, Number - 1)

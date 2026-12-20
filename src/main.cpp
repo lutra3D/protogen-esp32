@@ -5,9 +5,9 @@
 #include "FileManager.hpp"
 #include "DisplayManager.hpp"
 #include "EarController.hpp"
-#include "EarDisplayInit.hpp"
+#include "Configuration/Display/EarDisplayInit.hpp"
 #include "EmotionState.hpp"
-#include "FanConfig.hpp"
+#include "Configuration/Fan/FanConfig.hpp"
 #include "FanController.hpp"
 #include "SettingsStorage.hpp"
 #include "TiltController.hpp"
@@ -73,7 +73,7 @@ void setup() {
 
   fanController.begin();
 
-  initializeEarDisplays(earController);
+  EarDisplayInit::initialize(earController);
   if (!earController.begin()) {
     Serial.println(F("[E] Starting LED driver failed"));
   }

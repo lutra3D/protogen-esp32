@@ -4,11 +4,10 @@
 #include <stddef.h>
 
 #include "FanDriver.hpp"
+#include "Emc2302DriveMode.hpp"
 
 class Emc2302FanDriver final : public FanDriver {
 public:
-  enum class DriveMode { OpenDrain, PushPull };
-
   struct PwmFrequency {
     uint16_t hz;
     uint8_t base;
@@ -19,7 +18,7 @@ public:
     uint8_t address;
     uint8_t channel;
     PwmFrequency frequency;
-    DriveMode driveMode;
+    Emc2302DriveMode driveMode;
   };
 
   static constexpr PwmFrequency pwmFrequency(int64_t hz) {
