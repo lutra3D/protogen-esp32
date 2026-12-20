@@ -16,13 +16,6 @@ void FanEndpoint::registerEndpoint(AsyncWebServer &server)
             { handleRequest(request); });
 }
 
-void FanEndpoint::writeDutyState(JsonObject object, const Fan &fan)
-{
-  object["duty"] = fan.getDutyCycle();
-  object["percent"] = fan.getDutyCyclePercent();
-  object["minDuty"] = fan.getMinDutyCycle();
-}
-
 void FanEndpoint::sendJson(AsyncWebServerRequest *request, const JsonDocument &document)
 {
   String json;
@@ -42,8 +35,7 @@ void FanEndpoint::handleList(AsyncWebServerRequest *request) const
     const Fan &fan = *fanController_.getFan(index);
     JsonObject entry = fans.add<JsonObject>();
     entry["index"] = index;
-    entry["name"] = fan.name();
-    writeDutyState(entry, fan);
+    fan.serialize(entry, Fan::JsonFormat::Api);
   }
 
   sendJson(request, document);
@@ -82,7 +74,7 @@ void FanEndpoint::handleRequest(AsyncWebServerRequest *request)
     if (format && format->value() == "json")
     {
       JsonDocument document;
-      writeDutyState(document.to<JsonObject>(), *fan);
+      fan->serialize(document.to<JsonObject>(), Fan::JsonFormat::Api);
       return sendJson(request, document);
     }
     return request->send(200, "text/plain", String(fan->getDutyCycle()));

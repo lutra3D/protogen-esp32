@@ -23,7 +23,9 @@ public:
   bool adjustDutyCyclePercent(int percent);
   bool begin();
 
-  void serialize(JsonObject json) const;
+  enum class JsonFormat { Settings, Api };
+
+  void serialize(JsonObject json, JsonFormat format = JsonFormat::Settings) const;
   bool deserialize(JsonObjectConst json);
 
 protected:

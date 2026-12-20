@@ -14,7 +14,6 @@ public:
 
 private:
   static bool parseNumber(const String &text, size_t limit, size_t &result);
-  static void writeDutyState(JsonObject object, const Fan &fan);
   static void sendJson(AsyncWebServerRequest *request, const JsonDocument &document);
   void handleList(AsyncWebServerRequest *request) const;
   void handleRequest(AsyncWebServerRequest *request);

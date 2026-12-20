@@ -61,7 +61,7 @@ HTTP indices start at zero. The legacy `/fan` route is an alias for `/fan/0/`.
 |---|---|
 | `GET /fans` | Returns the configured fan `count` and a `fans` array in configuration order. Each entry has `index`, `name`, `duty`, `percent`, and `minDuty`. |
 | `GET /fan/0/` | Returns the raw duty as plain text. |
-| `GET /fan/0/?format=json` | Returns `duty`, `percent`, and `minDuty` as JSON. The percentage reflects the actual raw duty after rounding to a PWM step. |
+| `GET /fan/0/?format=json` | Returns `name`, `duty`, `percent`, and `minDuty` as JSON. The percentage reflects the actual raw duty after rounding to a PWM step. |
 | `PUT /fan/0/` with form field `percent=50` | Sets 50% of the usable range. The field accepts whole percentages from 0 to 100. |
 | `PUT /fan/0/` with form field `duty=198` | Sets the raw duty. A value below the configured minimum or above 255 returns HTTP 400. |
 

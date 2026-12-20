@@ -46,8 +46,16 @@ bool Fan::adjustDutyCyclePercent(int percent) {
   return setDutyCycle(duty);
 }
 
-void Fan::serialize(JsonObject json) const {
-  json["dutyCycle"] = dutyCycle_;
+void Fan::serialize(JsonObject json, JsonFormat format) const {
+  if (format == JsonFormat::Settings) {
+    json["dutyCycle"] = dutyCycle_;
+    return;
+  }
+
+  json["name"] = name_;
+  json["duty"] = dutyCycle_;
+  json["percent"] = getDutyCyclePercent();
+  json["minDuty"] = minDutyCycle_;
 }
 
 bool Fan::deserialize(JsonObjectConst json) {
