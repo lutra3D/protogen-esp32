@@ -1,4 +1,5 @@
 @baseUrl = http://192.168.4.1
+@testFacePath = /anims/rest-test-face.gif
 
 ### List all configured emotions
 GET {{baseUrl}}/emotions
@@ -6,13 +7,24 @@ GET {{baseUrl}}/emotions
 ### Get the currently active emotion
 GET {{baseUrl}}/emotion
 
+### Upload a face GIF to give the test emotion its own path
+POST {{baseUrl}}/file
+Content-Type: multipart/form-data; boundary=ProtogenBoundary
+
+--ProtogenBoundary
+Content-Disposition: form-data; name="file"; filename="{{testFacePath}}"
+Content-Type: image/gif
+
+< ../../data/anims/happy.gif
+--ProtogenBoundary--
+
 ### Create a new emotion definition
 POST {{baseUrl}}/emotion
 Content-Type: application/json
 
 {
   "name": "RESTTest",
-  "path": "/anims/rest-test-upload.txt",
+  "path": "{{testFacePath}}",
   "earColorMode": "gradient",
   "earColor": "#44AAFF",
   "gradient": {
@@ -29,7 +41,7 @@ Content-Type: application/json
 
 {
   "name": "RESTTest",
-  "path": "/anims/rest-test-upload.txt",
+  "path": "{{testFacePath}}",
   "earColorMode": "gradient",
   "earColor": "#00FF88",
   "gradient": {
@@ -46,5 +58,33 @@ Content-Type: application/x-www-form-urlencoded
 
 name=RESTTest
 
+### Set an ear GIF on the active emotion using a bundled animation
+PUT {{baseUrl}}/emotion
+Content-Type: application/json
+
+{
+  "name": "RESTTest",
+  "path": "{{testFacePath}}",
+  "earColorMode": "gif",
+  "earPicture": { "path": "/anims/cute.gif" }
+}
+
+### Verify the ear GIF path and dimensions are returned
+GET {{baseUrl}}/emotion
+
+### Return to a solid ear color
+PUT {{baseUrl}}/emotion
+Content-Type: application/json
+
+{
+  "name": "RESTTest",
+  "path": "{{testFacePath}}",
+  "earColorMode": "solid",
+  "earColor": "#44AAFF"
+}
+
 ### Delete an emotion definition by name
 DELETE {{baseUrl}}/emotion?name=RESTTest
+
+### Delete the test face GIF
+DELETE {{baseUrl}}/file?file={{testFacePath}}

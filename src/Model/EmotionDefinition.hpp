@@ -1,23 +1,19 @@
 #ifndef EMOTIONDEFINITION_HPP
 #define EMOTIONDEFINITION_HPP
 
-#include <Arduino.h>
+#include "Ear.hpp"
 
-#include "../Graphics/Brightness.hpp"
-#include "../Graphics/Color.hpp"
-#include "../Graphics/Gradient.hpp"
-  
 struct EmotionDefinition {
     String name;
     String path;
-    Color earColor;
-    Gradient earGradient;
-    ColorMode earColorMode;
+    Ear ear;
 
-    EmotionDefinition();
-    EmotionDefinition(const String &name, const String &path, const Color &earColor, const Gradient &earGradient, ColorMode earColorMode);
+    EmotionDefinition() = default;
+    EmotionDefinition(const String &name, const String &path, const Color &color);
+    EmotionDefinition(const String &name, const String &path, const Gradient &gradient);
     void serialize(JsonVariant json) const;
     bool deserialize(const JsonObject &object, String &error);
+    bool readEarPictureMetadata(String &error);
 };
 
-#endif //EMOTIONDEFINITION_HPP
+#endif // EMOTIONDEFINITION_HPP

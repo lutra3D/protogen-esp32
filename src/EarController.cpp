@@ -2,6 +2,8 @@
 
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
+#include <algorithm>
+#include <new>
 
 class EarController::DisplayOutput
 {
@@ -11,7 +13,18 @@ public:
         ledsPerPanel_(layout_->getLedCount()),
         totalLeds_(ledsPerPanel_ * chainLength),
         pixels_(totalLeds_, pin, NEO_GRB + NEO_KHZ800),
-        name_(name) {}
+        name_(name)
+  {
+    min_ = max_ = layout_->getRasterPoint(0, ledsPerPanel_);
+    for (uint16_t index = 1; index < ledsPerPanel_; ++index)
+    {
+      const auto point = layout_->getRasterPoint(index, ledsPerPanel_);
+      min_.x = std::min(min_.x, point.x);
+      min_.y = std::min(min_.y, point.y);
+      max_.x = std::max(max_.x, point.x);
+      max_.y = std::max(max_.y, point.y);
+    }
+  }
 
   bool begin(uint8_t brightness)
   {
@@ -26,7 +39,7 @@ public:
     return true;
   }
 
-  void update(const Ear &ear, uint8_t brightness)
+  void update(const Ear &ear, uint8_t brightness, const Picture &picture, const uint16_t *frame)
   {
     if (!ready_)
     {
@@ -34,7 +47,7 @@ public:
     }
 
     pixels_.setBrightness(brightness);
-    if (ear.getColorMode() == ColorMode::Gradient)
+    if (ear.getGraphicMode() == EarGraphicMode::Gradient)
     {
       const auto &gradient = ear.getGradient();
       for (uint16_t offset = 0; offset < totalLeds_; offset += ledsPerPanel_)
@@ -43,6 +56,18 @@ public:
         {
           const Color color = gradient.rasterize(index, ledsPerPanel_, *layout_);
           pixels_.setPixelColor(offset + index, encode(color));
+        }
+      }
+    }
+    else if (frame != nullptr)
+    {
+      for (uint16_t index = 0; index < ledsPerPanel_; ++index)
+      {
+        const auto point = layout_->getRasterPoint(index, ledsPerPanel_);
+        const uint32_t color = encode(picture.rasterize(point, min_, max_, frame));
+        for (uint16_t offset = 0; offset < totalLeds_; offset += ledsPerPanel_)
+        {
+          pixels_.setPixelColor(offset + index, color);
         }
       }
     }
@@ -64,6 +89,8 @@ private:
   const uint16_t totalLeds_;
   Adafruit_NeoPixel pixels_;
   const char *name_;
+  RasterPoint min_;
+  RasterPoint max_;
   bool ready_ = false;
 };
 
@@ -103,44 +130,151 @@ void EarController::setColor(Color color)
 {
   const std::lock_guard<std::mutex> lock(earMutex_);
   ear_.setColor(color);
+  earChanged_ = true;
 }
 
 void EarController::setGradient(Gradient gradient)
 {
   const std::lock_guard<std::mutex> lock(earMutex_);
   ear_.setGradient(gradient);
+  earChanged_ = true;
 }
 
-Ear &EarController::getEar() { return ear_; }
+void EarController::setPicture(const Picture &picture)
+{
+  const std::lock_guard<std::mutex> lock(earMutex_);
+  ear_.setPicture(picture);
+  earChanged_ = true;
+}
 
-void EarController::update() {
+Ear EarController::getEar()
+{
+  const std::lock_guard<std::mutex> lock(earMutex_);
+  return ear_;
+}
+
+bool EarController::updatePicture(const Picture &picture)
+{
+  const uint32_t now = millis();
+  if (picture.path != activePicture_.path)
+  {
+    picturePixels_.reset();
+    activePicture_ = picture;
+    pictureAllocationAt_ = now;
+  }
+
+  if (!picturePlayer_ && static_cast<int32_t>(now - pictureAllocationAt_) >= 0)
+  {
+    picturePlayer_.reset(new (std::nothrow) GifPlayer);
+    if (!picturePlayer_)
+    {
+      Serial.println(F("[E] Insufficient memory for the ear GIF decoder"));
+      pictureAllocationAt_ = now + 1000;
+    }
+  }
+  if (!picturePlayer_ || !picturePlayer_->open(picture.path))
+  {
+    const bool hadFrame = static_cast<bool>(picturePixels_);
+    picturePixels_.reset();
+    return hadFrame;
+  }
+
+  const auto width = picturePlayer_->getWidth();
+  const auto height = picturePlayer_->getHeight();
+  const size_t pixelCount = static_cast<size_t>(width) * height;
+  if (width != activePicture_.width || height != activePicture_.height)
+  {
+    picturePixels_.reset();
+    activePicture_.width = width;
+    activePicture_.height = height;
+    pictureAllocationAt_ = now;
+  }
+  if (!picturePixels_)
+  {
+    if (pixelCount == 0 || static_cast<int32_t>(now - pictureAllocationAt_) < 0)
+    {
+      return false;
+    }
+    picturePixels_.reset(new (std::nothrow) uint16_t[pixelCount]());
+    if (!picturePixels_)
+    {
+      Serial.printf("[E] Insufficient memory for ear GIF %s\n", picture.path.c_str());
+      pictureAllocationAt_ = now + 1000;
+      return false;
+    }
+  }
+
+  const bool frameReady = picturePlayer_->playFrame(
+      [this, pixelCount](bool firstFrame) {
+        if (firstFrame)
+        {
+          std::fill_n(picturePixels_.get(), pixelCount, 0);
+        }
+      },
+      [this, width, height](int x, int y, uint16_t color) {
+        if (x >= 0 && x < width && y >= 0 && y < height)
+        {
+          picturePixels_[static_cast<size_t>(y) * width + x] = color;
+        }
+      });
+  if (!picturePlayer_->isOpen())
+  {
+    picturePixels_.reset();
+    return true;
+  }
+  return frameReady;
+}
+
+void EarController::update()
+{
+  if (displays_.empty())
+  {
+    return;
+  }
+
   const uint8_t brightness = brightnessController_.getBrightness();
-  Ear ear;
+  bool changed = brightness != lastBrightness_;
   {
     const std::lock_guard<std::mutex> lock(earMutex_);
-    ear = ear_;
+    if (earChanged_)
+    {
+      activeEar_ = ear_;
+      earChanged_ = false;
+      changed = true;
+    }
   }
+
+  if (activeEar_.getGraphicMode() == EarGraphicMode::Picture)
+  {
+    changed = updatePicture(activeEar_.getPicture()) || changed;
+  }
+  else if (picturePlayer_ || !activePicture_.path.isEmpty())
+  {
+    picturePlayer_.reset();
+    picturePixels_.reset();
+    activePicture_ = Picture();
+  }
+
+  if (!changed)
+  {
+    return;
+  }
+  lastBrightness_ = brightness;
 
   for (const auto &display : displays_)
   {
-    display->update(ear, brightness);
+    display->update(activeEar_, brightness, activePicture_, picturePixels_.get());
   }
 }
 
-void EarController::applyEmotionEarColor(const EmotionDefinition *emotion)
+void EarController::applyEmotionEarGraphic(const EmotionDefinition *emotion)
 {
   if (emotion == nullptr)
   {
     return;
   }
 
-  if (emotion->earColorMode == ColorMode::Gradient)
-  {
-    Serial.println(F("[D] Setting ear gradient"));
-    setGradient(emotion->earGradient);
-    return;
-  }
-
-  Serial.println(F("[D] Setting ear color"));
-  setColor(emotion->earColor);
+  const std::lock_guard<std::mutex> lock(earMutex_);
+  ear_ = emotion->ear;
+  earChanged_ = true;
 }

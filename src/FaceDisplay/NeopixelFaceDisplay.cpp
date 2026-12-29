@@ -17,11 +17,6 @@ NeopixelFaceDisplay::NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint
 {
 }
 
-NeopixelFaceDisplay::~NeopixelFaceDisplay()
-{
-  closeEmotion();
-}
-
 bool NeopixelFaceDisplay::begin()
 {
   Serial.println("[I] Initializing NeopixelFaceDisplay...");
@@ -41,7 +36,7 @@ bool NeopixelFaceDisplay::begin()
   rightPanel_.show();
 
   initialized_ = true;
-  return initGif();
+  return true;
 }
 
 bool NeopixelFaceDisplay::displayReady() const

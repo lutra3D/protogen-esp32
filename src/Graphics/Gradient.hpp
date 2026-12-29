@@ -27,10 +27,4 @@ private:
   Color blendAt(float position) const;
 };
 
-enum class ColorMode
-{
-  Solid,
-  Gradient,
-};
-
 #endif // GRADIENT_HPP

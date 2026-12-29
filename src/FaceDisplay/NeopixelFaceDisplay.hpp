@@ -11,7 +11,6 @@ class NeopixelFaceDisplay : public GifFaceDisplay
 public:
   NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint16_t panelWidth, uint16_t panelHeight,
                       LedBrightnessController &brightnessController);
-  ~NeopixelFaceDisplay() override;
 
   bool begin() override;
   bool displayReady() const override;

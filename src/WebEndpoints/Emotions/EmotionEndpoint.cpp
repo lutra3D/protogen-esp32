@@ -49,7 +49,7 @@ Response EmotionEndpoint::handlePost(AsyncWebServerRequest *request, JsonDocumen
   EmotionDefinition emotion;
   String error;
 
-  if (!emotion.deserialize(doc.as<JsonObject>(), error))
+  if (!emotion.deserialize(doc.as<JsonObject>(), error) || !emotion.readEarPictureMetadata(error))
   {
     return { error, "text/plain", 400};
   }
@@ -76,24 +76,30 @@ Response EmotionEndpoint::handlePut(AsyncWebServerRequest *request, JsonDocument
   EmotionDefinition emotion;
   String error;
   
-  if (!emotion.deserialize(doc.as<JsonObject>(), error))
+  if (!emotion.deserialize(doc.as<JsonObject>(), error) || !emotion.readEarPictureMetadata(error))
   {
     return { error, "text/plain", 400};
   }
 
-  if (emotionState_.getEmotionDefinitionByName(emotion.name) == nullptr &&
-      emotionState_.getEmotionDefinitionByPath(emotion.path) == nullptr)
+  const auto *existing = emotionState_.getEmotionDefinitionByName(emotion.name);
+  if (!existing)
+  {
+    existing = emotionState_.getEmotionDefinitionByPath(emotion.path);
+  }
+  if (!existing)
   {
     return {F("Emotion does not exist."), "text/plain", 404};
   }
 
+  const bool wasCurrent = existing->path == emotionState_.getCurrentEmotion();
   emotionState_.upsertEmotionDefinition(emotion, true);
-
-  if (emotionState_.getCurrentEmotion() == emotion.path ||
-      (emotionState_.getCurrentEmotionDefinition() != nullptr &&
-       emotionState_.getCurrentEmotionDefinition()->name == emotion.name))
+  if (wasCurrent && emotion.path != emotionState_.getCurrentEmotion())
   {
-    earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+    emotionState_.setCurrentEmotion(emotion.path);
+  }
+  if (emotionState_.getCurrentEmotion() == emotion.path)
+  {
+    earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
   }
 
   if (onSettingsChanged_)
@@ -112,19 +118,28 @@ void EmotionEndpoint::handleDelete(AsyncWebServerRequest *request)
   }
 
   const String name = request->getParam("name")->value();
+  const String previousPath = emotionState_.getCurrentEmotion();
   if (!emotionState_.removeEmotionDefinitionByName(name))
   {
     request->send(404, "text/plain", F("Emotion not found."));
     return;
   }
 
+  if (previousPath != emotionState_.getCurrentEmotion())
+  {
+    earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
+  }
+  if (onSettingsChanged_)
+  {
+    onSettingsChanged_();
+  }
   request->send(200, "text/plain", F("Emotion removed."));
 }
 
 void EmotionEndpoint::handleSetCurrentEmotion(AsyncWebServerRequest *request)
 {
   emotionState_.setCurrentEmotion(request->getParam("name", true)->value());
-  earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+  earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
   if (onSettingsChanged_)
   {
     onSettingsChanged_();

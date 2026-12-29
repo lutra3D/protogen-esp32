@@ -1,6 +1,6 @@
 # Display configuration
 
-Select the face display and configure the ear outputs in [`src/config.hpp`](../src/config.hpp). The face plays the active animation. The ear controller applies that emotion’s solid color or gradient across all configured ear displays.
+Select the face display and configure the ear outputs in [`src/config.hpp`](../src/config.hpp). The face plays the active emotion’s animation. The ears display the emotion’s solid color, gradient, or animated GIF.
 
 ## Face displays
 
@@ -51,4 +51,21 @@ For panels wired to separate GPIOs, give each pin its own display number. Prefix
 
 `Display_N_Name` defaults to the slot name and `Display_N_CHAIN_LENGTH` defaults to 1. For older configurations, `Display_N_CHAIN_LENGHT` is accepted when `Display_N_CHAIN_LENGTH` is absent. Choose a free output GPIO for each chain. Firmware builds warn about invalid settings and skip the affected output.
 
-All panels use the existing ear brightness and emotion colors. A gradient repeats on each panel in a chain. The legacy `EAR_FULL_CIRCLE_MATRIX`, `EAR_RING_LED_COUNT`, `EAR_RING_RADIUS`, and `DATA_PIN_EARS` settings apply when no numbered display is configured.
+All panels use the existing ear brightness. Gradients and GIF frames repeat on each panel in a chain. The legacy `EAR_FULL_CIRCLE_MATRIX`, `EAR_RING_LED_COUNT`, `EAR_RING_RADIUS`, and `DATA_PIN_EARS` settings apply when no numbered display is configured.
+
+### Ear GIFs
+
+Upload a GIF with File Manager, then select **GIF** under **Ear mode** in the emotion editor and choose the ear file. Each ear panel shows the same frame at the same time. The image is centered and scaled to fit the panel layout while preserving its aspect ratio. The face and ears can use different files and play at their own frame rates.
+
+To configure an ear GIF over HTTP, send `POST /emotion` or `PUT /emotion` with this body.
+
+```json
+{
+  "name": "Stage",
+  "path": "/anims/stage-face.gif",
+  "earColorMode": "gif",
+  "earPicture": { "path": "/anims/stage-ears.gif" }
+}
+```
+
+The device reads the ear GIF dimensions from the file and saves them as `earPicture.width` and `earPicture.height`. `GET /emotion` and `GET /emotions` return the saved picture metadata. If the GIF is unavailable during playback, the ear panels use the emotion’s `earColor`.
