@@ -130,7 +130,7 @@ Choose a GIF in File Manager. The browser uses the bundled [omggif 1.0.10](https
 
 To regenerate the bundled files, run `node tools/convert.cjs animations/*.gif` from the repository root. Direct API clients should send converted `.anim` files to `/file`. The firmware validates the temporary file before replacing an animation.
 
-The PAN1 format starts with ASCII `PAN1`, then unsigned little-endian 16-bit width, height and frame count. Each frame has a 16-bit delay in centiseconds (zero defaults to 100 ms), followed by runs of one count byte and a little-endian RGB565 color. Runs can cross rows and must fill exactly one canvas. The player loops by rewinding the open file and uses a 128-byte read buffer.
+The [PAN1 format](docs/animation-format.md) starts with ASCII `PAN1`, then unsigned little-endian 16-bit width, height and frame count. Each frame has a 16-bit delay in centiseconds (zero defaults to 100 ms), followed by runs of one count byte and a little-endian RGB565 color. Runs can cross rows and must fill exactly one canvas. The player loops by rewinding the open file and uses a 128-byte read buffer.
 
 ## 🗺️ Project layout
 
