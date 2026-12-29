@@ -1,8 +1,9 @@
 #include "TiltController.hpp"
 
-TiltController::TiltController(EmotionState &emotionState, uint8_t sdaPin, uint8_t sclPin)
+TiltController::TiltController(EmotionState &emotionState, EarController &earController, uint8_t sdaPin, uint8_t sclPin)
     : sdaPin_(sdaPin),
       sclPin_(sclPin),
+      earController_(earController),
       emotionState_(emotionState),
       tiltEnabled_(true),
       lastUpdateMillis_(0),
@@ -68,5 +69,6 @@ String TiltController::readAcceleration() {
 
 void TiltController::handleTiltChange(const String &targetEmotion) {
   emotionState_.setCurrentEmotion(targetEmotion);
+  earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
   tiltChangeMillis_ = millis();
 }

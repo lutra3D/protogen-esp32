@@ -1,6 +1,8 @@
 #ifndef P3MATRIXFACEDISPLAY_HPP
 #define P3MATRIXFACEDISPLAY_HPP
 
+#include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+
 #include "GifFaceDisplay.hpp"
 
 class P3MatrixFaceDisplay : public GifFaceDisplay

@@ -32,7 +32,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 EmotionState emotionState;
 FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
-TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
+TiltController tiltController(emotionState, earController, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);
 FileManager fileManager;
 SettingsStorage settingsStorage(emotionState, fanController, ledBrightnessController, earController);
@@ -95,10 +95,17 @@ void setup() {
 }
 
 void loop() {
+  static uint32_t lastStatusUpdate = 0;
   webServerManager.loop();
   tiltController.update();
   faceDisplay.playEmotion(emotionState.getCurrentEmotion());
   earController.update();
-  displayManager.update();
+  const uint32_t now = millis();
+  if (now - lastStatusUpdate >= 250)
+  {
+    displayManager.update();
+    lastStatusUpdate = now;
+  }
+  delay(1);
 }
 #endif

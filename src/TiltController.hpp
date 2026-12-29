@@ -6,12 +6,13 @@
 #include <Wire.h>
 #include <memory>
 
+#include "EarController.hpp"
 #include "EmotionState.hpp"
 #include "float_helper.hpp"
 
 class TiltController {
 public:
-  explicit TiltController(EmotionState &emotionState, uint8_t sdaPin, uint8_t sclPin);
+  TiltController(EmotionState &emotionState, EarController &earController, uint8_t sdaPin, uint8_t sclPin);
 
   bool begin();
   void update();
@@ -25,6 +26,7 @@ private:
   EmotionState &emotionState_;
   uint8_t sdaPin_;
   uint8_t sclPin_;
+  EarController &earController_;
   std::unique_ptr<MPU6050> mpu6050_;
   bool tiltEnabled_;
   unsigned long lastUpdateMillis_;

@@ -5,6 +5,14 @@
 
 #include "../Graphics/Color.hpp"
 #include "../Graphics/Gradient.hpp"
+#include "../Graphics/Picture.hpp"
+
+enum class EarGraphicMode
+{
+  Solid,
+  Gradient,
+  Picture,
+};
 
 class Ear {
 public:
@@ -18,18 +26,20 @@ public:
   bool setGradientFromHex(const String &fromHex, const String &toHex, float angle, float midpoint);
   void setGradient(const Gradient &gradient);
   const Gradient &getGradient() const;
+  void setPicture(const Picture &picture);
+  const Picture &getPicture() const;
+  EarGraphicMode getGraphicMode() const;
 
-  void setColorMode(ColorMode mode);
-  ColorMode getColorMode() const;
-
-
-  void serialize(JsonVariant json) const;
-  bool deserialize(const JsonObject &object, String &error);
+  void serialize(JsonVariant json, const char *modeKey = "mode", const char *colorKey = "color",
+                 const char *pictureKey = "picture") const;
+  bool deserialize(const JsonObject &object, String &error, const char *modeKey = "mode",
+                   const char *colorKey = "color", const char *pictureKey = "picture");
 
 private:
   Color color_;
   Gradient gradient_;
-  ColorMode colorMode_;
+  Picture picture_;
+  EarGraphicMode mode_ = EarGraphicMode::Solid;
 };
 
 #endif

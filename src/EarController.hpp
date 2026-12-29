@@ -5,6 +5,7 @@
 #include <mutex>
 #include <vector>
 
+#include "Graphics/GifPlayer.hpp"
 #include "Graphics/RasterDisplay.hpp"
 #include "LedBrightnessController.hpp"
 #include "Model/Ear.hpp"
@@ -23,17 +24,27 @@ public:
   bool begin();
   void setColor(Color color);
   void setGradient(Gradient gradient);
-  void applyEmotionEarColor(const EmotionDefinition *emotion);
-  Ear &getEar();
+  void setPicture(const Picture &picture);
+  void applyEmotionEarGraphic(const EmotionDefinition *emotion);
+  Ear getEar();
   void update();
 
 private:
   class DisplayOutput;
 
+  bool updatePicture(const Picture &picture);
+
   std::vector<std::unique_ptr<DisplayOutput>> displays_;
   std::mutex earMutex_;
   Ear ear_;
+  bool earChanged_ = true;
   LedBrightnessController &brightnessController_;
+  Ear activeEar_;
+  uint8_t lastBrightness_ = 0;
+  std::unique_ptr<GifPlayer> picturePlayer_;
+  std::unique_ptr<uint16_t[]> picturePixels_;
+  Picture activePicture_;
+  uint32_t pictureAllocationAt_ = 0;
 };
 
 #endif // EAR_CONTROLLER_HPP

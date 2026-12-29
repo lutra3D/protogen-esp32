@@ -100,7 +100,7 @@ bool SettingsStorage::load()
     }
   }
 
-  earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+  earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
 
   Serial.println(F("[I] Settings loaded."));
   return true;

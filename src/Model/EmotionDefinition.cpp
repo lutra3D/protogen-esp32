@@ -1,21 +1,15 @@
 #include "EmotionDefinition.hpp"
 
-EmotionDefinition::EmotionDefinition()
-    : name(""),
-      path(""),
-      earColor(Color(0, 0, 0)),
-      earGradient(Gradient()),
-      earColorMode(ColorMode::Solid)
+EmotionDefinition::EmotionDefinition(const String &name, const String &path, const Color &color)
+    : name(name), path(path)
 {
+    ear.setColor(color);
 }
 
-EmotionDefinition::EmotionDefinition(const String &name, const String &path, const Color &earColor, const Gradient &earGradient, ColorMode earColorMode)
-    : name(name),
-      path(path),
-      earColor(earColor),
-      earGradient(earGradient),
-      earColorMode(earColorMode)
+EmotionDefinition::EmotionDefinition(const String &name, const String &path, const Gradient &gradient)
+    : name(name), path(path)
 {
+    ear.setGradient(gradient);
 }
 
 void EmotionDefinition::serialize(JsonVariant object) const
@@ -27,15 +21,7 @@ void EmotionDefinition::serialize(JsonVariant object) const
 
     object["name"] = name;
     object["path"] = path;
-
-    auto gradient = object["gradient"].to<JsonObject>();
-    earGradient.serialize(gradient);
-
-    object["earColorMode"] = earColorMode == ColorMode::Gradient
-                                 ? "gradient"
-                                 : "solid";
-
-    object["earColor"] = earColor.toHexString();
+    ear.serialize(object, "earColorMode", "earColor", "earPicture");
 }
 
 bool EmotionDefinition::deserialize(const JsonObject &object, String &error)
@@ -45,41 +31,35 @@ bool EmotionDefinition::deserialize(const JsonObject &object, String &error)
         error = F("Emotion 'name' is required and must be a string.");
         return false;
     }
-    name = object["name"].as<String>();
 
     if (!object["path"].is<String>())
     {
         error = F("Emotion 'path' is required and must be a string.");
         return false;
     }
+
+    if (!ear.deserialize(object, error, "earColorMode", "earColor", "earPicture"))
+    {
+        return false;
+    }
+
+    name = object["name"].as<String>();
     path = object["path"].as<String>();
+    return true;
+}
 
-    if (object["earColorMode"].is<String>())
+bool EmotionDefinition::readEarPictureMetadata(String &error)
+{
+    if (ear.getGraphicMode() != EarGraphicMode::Picture)
     {
-        String modeStr = object["earColorMode"].as<String>();
-        earColorMode = modeStr == "gradient"
-                           ? ColorMode::Gradient
-                           : ColorMode::Solid;
+        return true;
     }
 
-    if (object["earColor"].is<String>())
+    Picture picture = ear.getPicture();
+    if (!picture.readGifMetadata(error))
     {
-        String colorHex = object["earColor"].as<String>();
-        if (!earColor.setFromHex(colorHex))
-        {
-            error = F("Invalid 'earColor' hex string.");
-            return false;
-        }
+        return false;
     }
-
-    if (object["gradient"].is<JsonObject>())
-    {
-        JsonObject gradientObj = object["gradient"].as<JsonObject>();
-        if (!earGradient.deserialize(gradientObj, error))
-        {
-            return false;
-        }
-    }
-
+    ear.setPicture(picture);
     return true;
 }
