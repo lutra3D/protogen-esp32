@@ -6,14 +6,13 @@
 #include "LedBrightnessController.hpp"
 #include "EmotionState.hpp"
 #include "FanController.hpp"
-#include "EarController.hpp"
 
 
 class SettingsStorage
 {
 public:
   SettingsStorage(EmotionState &emotionState, FanController &fanController,
-                  LedBrightnessController &brightnessController, EarController &earController);
+                  LedBrightnessController &brightnessController);
 
   bool load();
   bool save() const;
@@ -24,7 +23,6 @@ private:
   EmotionState &emotionState_;
   FanController &fanController_;
   LedBrightnessController &brightnessController_;
-  EarController &earController_;
 };
 
 #endif // SETTINGS_STORAGE_HPP

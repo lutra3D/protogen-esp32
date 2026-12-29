@@ -35,7 +35,7 @@ EarController earController(ledBrightnessController);
 TiltController tiltController(emotionState, earController, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);
 FileManager fileManager;
-SettingsStorage settingsStorage(emotionState, fanController, ledBrightnessController, earController);
+SettingsStorage settingsStorage(emotionState, fanController, ledBrightnessController);
 
 void onSettingsChanged()
 {
@@ -82,6 +82,8 @@ void setup() {
   {
     Serial.println(F("[W] Continuing with default settings due to load error."));
   }
+  earController.applyEmotionEarGraphic(emotionState.getCurrentEmotionDefinition());
+  earController.update();
 
   webServerManager.begin(WIFI_NAME, WIFI_PASS);
 

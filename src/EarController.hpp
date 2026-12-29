@@ -41,6 +41,7 @@ private:
   LedBrightnessController &brightnessController_;
   Ear activeEar_;
   uint8_t lastBrightness_ = 0;
+  uint32_t lastShowAt_ = 0;
   std::unique_ptr<GifPlayer> picturePlayer_;
   std::unique_ptr<uint16_t[]> picturePixels_;
   Picture activePicture_;

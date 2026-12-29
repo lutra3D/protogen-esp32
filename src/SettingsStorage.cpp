@@ -6,12 +6,10 @@
 
 SettingsStorage::SettingsStorage(EmotionState &emotionState,
                                  FanController &fanController,
-                                 LedBrightnessController &brightnessController,
-                                 EarController &earController)
+                                 LedBrightnessController &brightnessController)
     : emotionState_(emotionState),
       fanController_(fanController),
-      brightnessController_(brightnessController),
-      earController_(earController)
+      brightnessController_(brightnessController)
 {
 }
 
@@ -99,8 +97,6 @@ bool SettingsStorage::load()
       return false;
     }
   }
-
-  earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
 
   Serial.println(F("[I] Settings loaded."));
   return true;

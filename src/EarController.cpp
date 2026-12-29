@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <new>
 
+namespace
+{
+constexpr uint32_t earRefreshIntervalMs = 250;
+}
+
 class EarController::DisplayOutput
 {
 public:
@@ -36,7 +41,18 @@ public:
     }
 
     pixels_.setBrightness(brightness);
+    pixels_.clear();
+    pixels_.show();
+    Serial.printf("[I] %s: %u NeoPixels on GPIO %d\n", name_, static_cast<unsigned>(totalLeds_), pixels_.getPin());
     return true;
+  }
+
+  void show()
+  {
+    if (ready_)
+    {
+      pixels_.show();
+    }
   }
 
   void update(const Ear &ear, uint8_t brightness, const Picture &picture, const uint16_t *frame)
@@ -255,16 +271,27 @@ void EarController::update()
     activePicture_ = Picture();
   }
 
-  if (!changed)
+  if (changed)
+  {
+    lastBrightness_ = brightness;
+    for (const auto &display : displays_)
+    {
+      display->update(activeEar_, brightness, activePicture_, picturePixels_.get());
+    }
+  }
+  else if (millis() - lastShowAt_ >= earRefreshIntervalMs)
+  {
+    // Resend an unchanged frame so it can recover from a missed transmission.
+    for (const auto &display : displays_)
+    {
+      display->show();
+    }
+  }
+  else
   {
     return;
   }
-  lastBrightness_ = brightness;
-
-  for (const auto &display : displays_)
-  {
-    display->update(activeEar_, brightness, activePicture_, picturePixels_.get());
-  }
+  lastShowAt_ = millis();
 }
 
 void EarController::applyEmotionEarGraphic(const EmotionDefinition *emotion)
