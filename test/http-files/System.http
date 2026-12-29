@@ -3,5 +3,9 @@
 ### Read the current free heap
 GET {{baseUrl}}/heap
 
+### Read recent internal heap samples in chronological order
+# Each sample contains uptime in seconds, free bytes, and largest free block in bytes.
+GET {{baseUrl}}/heap/samples
+
 ### Read the current gyro/tilt status
 GET {{baseUrl}}/gyro

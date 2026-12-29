@@ -322,7 +322,8 @@
     }
 
     .fan-controls button:disabled,
-    #fanRefresh:disabled {
+    #fanRefresh:disabled,
+    #heapRefresh:disabled {
       opacity: 0.6;
       cursor: default;
       transform: none;
@@ -342,6 +343,49 @@
     .value {
       font-weight: 600;
       color: #1a2530;
+    }
+
+    .heap-metrics {
+      --heap-free: #464fc8;
+      --heap-block: #087c69;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px 20px;
+      margin: 0 0 14px;
+    }
+
+    .heap-metrics dt,
+    .heap-history figcaption {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .heap-metrics dd {
+      margin: 2px 0 0;
+      font-size: 1.15rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .heap-key {
+      display: inline-block;
+      width: 14px;
+      margin-right: 5px;
+      vertical-align: middle;
+      border-top: 2px solid var(--heap-free);
+    }
+
+    .heap-key.block {
+      border-top: 2px dashed var(--heap-block);
+    }
+
+    .heap-history {
+      margin: 0;
+    }
+
+    .heap-history canvas {
+      display: block;
+      width: 100%;
+      height: 156px;
     }
 
     .status {
@@ -817,12 +861,29 @@
     </section>
 
     <section>
-      <h2>Heap Status</h2>
-      <div class="display-row">
-        <div class="value-display">Value: <span id="heapValue" class="value">--</span></div>
-        <button id="heapRefresh" class="icon-button" type="button" aria-label="Refresh heap status" title="Refresh">↻</button>
+      <div class="section-header">
+        <h2>Heap Status</h2>
+        <button id="heapRefresh" class="icon-button" type="button" aria-label="Refresh heap samples" title="Refresh">↻</button>
       </div>
-      <div id="heapStatus" class="status"></div>
+      <dl id="heapMetrics" class="heap-metrics">
+        <div>
+          <dt><span class="heap-key" aria-hidden="true"></span>Free heap</dt>
+          <dd id="heapValue" class="value">--</dd>
+        </div>
+        <div>
+          <dt><span class="heap-key block" aria-hidden="true"></span>Largest free block</dt>
+          <dd id="heapLargest" class="value">--</dd>
+        </div>
+        <div>
+          <dt>Lowest since boot</dt>
+          <dd id="heapMinimum" class="value">--</dd>
+        </div>
+      </dl>
+      <figure id="heapHistory" class="heap-history" hidden>
+        <canvas id="heapChart" role="img" aria-label="Free heap and largest free block over time"></canvas>
+        <figcaption>Internal heap sampled every 5 seconds</figcaption>
+      </figure>
+      <div id="heapStatus" class="status" role="status">Waiting for the first sample…</div>
     </section>
 
     <section>
@@ -923,7 +984,13 @@
       var earBrightnessValue = $("earBrightnessValue");
       var earStatus = $("earStatus");
       var heapValue = $("heapValue");
+      var heapLargest = $("heapLargest");
+      var heapMinimum = $("heapMinimum");
+      var heapHistory = $("heapHistory");
+      var heapChart = $("heapChart");
+      var heapRefresh = $("heapRefresh");
       var heapStatus = $("heapStatus");
+      var heapSamples = [];
       var gyroValue = $("gyroValue");
       var gyroStatus = $("gyroStatus");
       var systemPowerValue = $("systemPowerValue");
@@ -1505,13 +1572,95 @@
         });
       }
 
+      function formatHeapBytes(bytes) {
+        return (bytes / 1024).toFixed(1) + " KiB";
+      }
+
+      function drawHeapChart() {
+        if (!heapSamples.length) { return; }
+        var width = heapChart.clientWidth;
+        var height = heapChart.clientHeight;
+        var context = heapChart.getContext("2d");
+        if (width <= 64 || !context) { return; }
+
+        var pixelRatio = window.devicePixelRatio || 1;
+        heapChart.width = width * pixelRatio;
+        heapChart.height = height * pixelRatio;
+        context.scale(pixelRatio, pixelRatio);
+
+        var left = 51;
+        var right = width - 9;
+        var top = 10;
+        var bottom = height - 23;
+        var firstTime = heapSamples[0][0];
+        var latestTime = heapSamples[heapSamples.length - 1][0];
+        var span = latestTime - firstTime;
+        var peak = heapSamples.reduce(function (maximum, sample) { return Math.max(maximum, sample[1]); }, 0);
+        var step = Math.max(8, Math.ceil(peak / (16 * 1024)) * 8);
+        var ceiling = 2 * step * 1024;
+        var colors = getComputedStyle($("heapMetrics"));
+
+        context.font = "11px system-ui, sans-serif";
+        context.fillStyle = colors.getPropertyValue("--muted").trim();
+        context.strokeStyle = colors.getPropertyValue("--border").trim();
+        context.textBaseline = "middle";
+        for (var tick = 0; tick <= 2; ++tick) {
+          var y = bottom - tick * (bottom - top) / 2;
+          context.fillText(tick * step + " KiB", 0, y);
+          context.beginPath();
+          context.moveTo(left, y);
+          context.lineTo(right, y);
+          context.stroke();
+        }
+
+        if (span > 0) {
+          var duration = span >= 60 ? Math.floor(span / 60) + "m " + span % 60 + "s" : span + "s";
+          context.fillText("−" + duration, left, height - 7);
+        }
+        context.textAlign = "right";
+        context.fillText("Latest", right, height - 7);
+
+        [
+          { index: 1, color: "--heap-free", dash: [] },
+          { index: 2, color: "--heap-block", dash: [5, 3] }
+        ].forEach(function (series) {
+          context.strokeStyle = context.fillStyle = colors.getPropertyValue(series.color).trim();
+          context.lineWidth = 2;
+          context.setLineDash(series.dash);
+          context.beginPath();
+          var lastY;
+          heapSamples.forEach(function (sample, index) {
+            var x = span > 0 ? left + (sample[0] - firstTime) / span * (right - left) : right;
+            lastY = bottom - sample[series.index] / ceiling * (bottom - top);
+            if (index === 0) { context.moveTo(x, lastY); }
+            else { context.lineTo(x, lastY); }
+          });
+          context.stroke();
+          context.beginPath();
+          context.arc(right, lastY, 2.5, 0, Math.PI * 2);
+          context.fill();
+        });
+      }
+
       function refreshHeap() {
-        fetchText("/heap").then(function (text) {
-          setText(heapValue, text);
-          setText(heapStatus, "");
+        if (heapRefresh.disabled) { return; }
+        heapRefresh.disabled = true;
+        fetchJson("/heap/samples", { cache: "no-store" }).then(function (data) {
+          if (!data || !Array.isArray(data.samples) || !Number.isFinite(data.minimumFreeBytes)) {
+            throw new Error("Invalid heap data.");
+          }
+          heapSamples = data.samples;
+          var latest = heapSamples[heapSamples.length - 1];
+          setText(heapValue, latest ? formatHeapBytes(latest[1]) : "--");
+          setText(heapLargest, latest ? formatHeapBytes(latest[2]) : "--");
+          setText(heapMinimum, formatHeapBytes(data.minimumFreeBytes));
+          heapHistory.hidden = !latest;
+          setText(heapStatus, latest ? "" : "Waiting for the first sample…");
+          drawHeapChart();
         }).catch(function (error) {
-          setText(heapValue, "--");
-          setText(heapStatus, "Error: " + error.message);
+          setText(heapStatus, (heapSamples.length ? "Showing last samples. " : "") + "Could not load heap samples. " + error.message);
+        }).finally(function () {
+          heapRefresh.disabled = false;
         });
       }
 
@@ -1835,7 +1984,14 @@
       fanRefresh.addEventListener("click", refreshFans);
       $("earRefresh").addEventListener("click", refreshEars);
       $("earApply").addEventListener("click", applyEars);
-      $("heapRefresh").addEventListener("click", refreshHeap);
+      heapRefresh.addEventListener("click", refreshHeap);
+      window.addEventListener("resize", drawHeapChart);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) { refreshHeap(); }
+      });
+      window.setInterval(function () {
+        if (!document.hidden) { refreshHeap(); }
+      }, 15000);
       $("gyroRefresh").addEventListener("click", refreshGyro);
       $("systemPowerRefresh").addEventListener("click", refreshSystemPower);
 

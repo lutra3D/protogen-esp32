@@ -36,6 +36,7 @@ void WebServerManager::begin(const char *ssid, const char *password)
   ElegantOTA.begin(&server_);
   server_.begin();
   ElegantOTA.setAutoReboot(true);
+  heapEndpoint_.beginSampling();
 }
 
 void WebServerManager::loop()
