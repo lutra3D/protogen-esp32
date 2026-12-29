@@ -30,12 +30,11 @@ bool Picture::readGifMetadata(String &error)
   return true;
 }
 
-Color Picture::rasterize(RasterPoint point, RasterPoint min, RasterPoint max,
-                         const uint16_t *pixels) const
+uint32_t Picture::rasterize(RasterPoint point, RasterPoint min, RasterPoint max) const
 {
-  if (pixels == nullptr || width == 0 || height == 0)
+  if (width == 0 || height == 0)
   {
-    return Color(0, 0, 0);
+    return outsideImage;
   }
 
   // Fit the GIF inside the panel, preserving aspect ratio and sampling at LED centers.
@@ -46,10 +45,10 @@ Color Picture::rasterize(RasterPoint point, RasterPoint min, RasterPoint max,
   const int y = static_cast<int>(floorf((point.y - centerY) / scale + height / 2.0f));
   if (x < 0 || x >= width || y < 0 || y >= height)
   {
-    return Color(0, 0, 0);
+    return outsideImage;
   }
 
-  return Color(pixels[static_cast<size_t>(y) * width + x]);
+  return static_cast<uint32_t>(y) * width + x;
 }
 
 void Picture::serialize(JsonVariant json) const

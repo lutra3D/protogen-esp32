@@ -33,6 +33,7 @@ private:
   class DisplayOutput;
 
   bool updatePicture(const Picture &picture);
+  void releasePicturePlayback();
 
   std::vector<std::unique_ptr<DisplayOutput>> displays_;
   std::mutex earMutex_;
@@ -43,9 +44,9 @@ private:
   uint8_t lastBrightness_ = 0;
   uint32_t lastShowAt_ = 0;
   std::unique_ptr<GifPlayer> picturePlayer_;
-  std::unique_ptr<uint16_t[]> picturePixels_;
   Picture activePicture_;
-  uint32_t pictureAllocationAt_ = 0;
+  uint32_t pictureRetryAt_ = 0;
+  bool pictureReady_ = false;
 };
 
 #endif // EAR_CONTROLLER_HPP

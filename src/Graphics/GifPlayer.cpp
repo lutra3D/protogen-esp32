@@ -40,7 +40,8 @@ bool GifPlayer::open(const String &path)
   }
 
   gif_.begin(LITTLE_ENDIAN_PIXELS);
-  if (!gif_.open(path_.c_str(), fileOpen, fileClose, fileRead, fileSeek, drawLine))
+  if (!gif_.open(path_.c_str(), fileOpen, fileClose, fileRead, fileSeek, drawLine) ||
+      gif_.getCanvasWidth() <= 0 || gif_.getCanvasHeight() <= 0)
   {
     gif_.close();
     nextOpenAt_ = now + retryDelayMs;
@@ -76,6 +77,20 @@ uint16_t GifPlayer::getHeight()
 
 bool GifPlayer::playFrame(const BeforeFrame &beforeFrame, const DrawPixel &drawPixel)
 {
+  return playScanlines(beforeFrame, [&drawPixel](const Scanline &line) {
+    for (int column = 0; column < line.width(); ++column)
+    {
+      uint16_t color;
+      if (line.readPixel(column, color))
+      {
+        drawPixel(line.x() + column, line.y(), color);
+      }
+    }
+  });
+}
+
+bool GifPlayer::playScanlines(const BeforeFrame &beforeFrame, const DrawScanline &drawScanline)
+{
   const uint32_t now = millis();
   if (!opened_ || static_cast<int32_t>(now - nextFrameAt_) < 0)
   {
@@ -85,7 +100,7 @@ bool GifPlayer::playFrame(const BeforeFrame &beforeFrame, const DrawPixel &drawP
   beforeFrame(firstFrame_);
   int durationMs = 0;
   // AnimatedGIF passes this context back synchronously for each decoded scanline.
-  const DrawPixel *callback = &drawPixel;
+  const DrawScanline *callback = &drawScanline;
   const int result = gif_.playFrame(false, &durationMs, &callback);
   const int error = gif_.getLastError();
   if (result < 0 || (firstFrame_ && error == GIF_EMPTY_FRAME))
@@ -170,19 +185,21 @@ int32_t GifPlayer::fileSeek(GIFFILE *handle, int32_t position)
 
 void GifPlayer::drawLine(GIFDRAW *line)
 {
-  const auto &drawPixel = **static_cast<const DrawPixel **>(line->pUser);
-  const int y = line->iY + line->y;
-  for (int x = 0; x < line->iWidth; ++x)
+  const auto &drawScanline = **static_cast<const DrawScanline **>(line->pUser);
+  drawScanline(Scanline(*line));
+}
+
+bool GifPlayer::Scanline::readPixel(int column, uint16_t &rgb565) const
+{
+  uint8_t index = line_.pPixels[column];
+  if (line_.ucHasTransparency && index == line_.ucTransparent)
   {
-    uint8_t index = line->pPixels[x];
-    if (line->ucHasTransparency && index == line->ucTransparent)
+    if (line_.ucDisposalMethod != 2)
     {
-      if (line->ucDisposalMethod != 2)
-      {
-        continue;
-      }
-      index = line->ucBackground;
+      return false;
     }
-    drawPixel(line->iX + x, y, line->pPalette[index]);
+    index = line_.ucBackground;
   }
+  rgb565 = line_.pPalette[index];
+  return true;
 }

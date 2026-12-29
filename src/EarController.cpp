@@ -8,6 +8,7 @@
 namespace
 {
 constexpr uint32_t earRefreshIntervalMs = 250;
+constexpr uint32_t pictureRetryDelayMs = 1000;
 }
 
 class EarController::DisplayOutput
@@ -55,7 +56,68 @@ public:
     }
   }
 
-  void update(const Ear &ear, uint8_t brightness, const Picture &picture, const uint16_t *frame)
+  bool preparePicture(const Picture &picture)
+  {
+    if (!ready_)
+    {
+      return true;
+    }
+    if (!samples_)
+    {
+      samples_.reset(new (std::nothrow) PictureSample[ledsPerPanel_]);
+      if (!samples_)
+      {
+        return false;
+      }
+    }
+
+    for (uint16_t index = 0; index < ledsPerPanel_; ++index)
+    {
+      const auto point = layout_->getRasterPoint(index, ledsPerPanel_);
+      samples_[index] = {picture.rasterize(point, min_, max_), index, 0};
+    }
+    // Sort by source position so each decoded row only visits its own samples.
+    std::sort(samples_.get(), samples_.get() + ledsPerPanel_, [](const PictureSample &a, const PictureSample &b) {
+      return a.source < b.source;
+    });
+    return true;
+  }
+
+  void clearPicture()
+  {
+    if (samples_)
+    {
+      for (uint16_t index = 0; index < ledsPerPanel_; ++index)
+      {
+        samples_[index].color = 0;
+      }
+    }
+  }
+
+  void readPictureLine(const GifPlayer::Scanline &line, uint16_t width)
+  {
+    if (!samples_)
+    {
+      return;
+    }
+
+    const uint32_t start = static_cast<uint32_t>(line.y()) * width + line.x();
+    const auto end = samples_.get() + ledsPerPanel_;
+    auto sample = std::lower_bound(samples_.get(), end, start, [](const PictureSample &entry, uint32_t source) {
+      return entry.source < source;
+    });
+    for (; sample != end && sample->source < start + line.width(); ++sample)
+    {
+      line.readPixel(sample->source - start, sample->color);
+    }
+  }
+
+  void releasePicture()
+  {
+    samples_.reset();
+  }
+
+  void update(const Ear &ear, uint8_t brightness, bool pictureReady)
   {
     if (!ready_)
     {
@@ -75,15 +137,15 @@ public:
         }
       }
     }
-    else if (frame != nullptr)
+    else if (pictureReady && samples_)
     {
       for (uint16_t index = 0; index < ledsPerPanel_; ++index)
       {
-        const auto point = layout_->getRasterPoint(index, ledsPerPanel_);
-        const uint32_t color = encode(picture.rasterize(point, min_, max_, frame));
+        const auto &sample = samples_[index];
+        const uint32_t color = encode(Color(sample.color));
         for (uint16_t offset = 0; offset < totalLeds_; offset += ledsPerPanel_)
         {
-          pixels_.setPixelColor(offset + index, color);
+          pixels_.setPixelColor(offset + sample.led, color);
         }
       }
     }
@@ -95,6 +157,13 @@ public:
   }
 
 private:
+  struct PictureSample
+  {
+    uint32_t source;
+    uint16_t led;
+    uint16_t color;
+  };
+
   static uint32_t encode(const Color &color)
   {
     return Adafruit_NeoPixel::gamma32(Adafruit_NeoPixel::Color(color.getRed(), color.getGreen(), color.getBlue()));
@@ -107,6 +176,7 @@ private:
   const char *name_;
   RasterPoint min_;
   RasterPoint max_;
+  std::unique_ptr<PictureSample[]> samples_;
   bool ready_ = false;
 };
 
@@ -174,71 +244,86 @@ bool EarController::updatePicture(const Picture &picture)
   const uint32_t now = millis();
   if (picture.path != activePicture_.path)
   {
-    picturePixels_.reset();
-    activePicture_ = picture;
-    pictureAllocationAt_ = now;
+    activePicture_.path = picture.path;
+    pictureReady_ = false;
+    pictureRetryAt_ = now;
   }
 
-  if (!picturePlayer_ && static_cast<int32_t>(now - pictureAllocationAt_) >= 0)
+  if (!picturePlayer_)
   {
+    if (picture.path.isEmpty() || static_cast<int32_t>(now - pictureRetryAt_) < 0)
+    {
+      return false;
+    }
     picturePlayer_.reset(new (std::nothrow) GifPlayer);
     if (!picturePlayer_)
     {
       Serial.println(F("[E] Insufficient memory for the ear GIF decoder"));
-      pictureAllocationAt_ = now + 1000;
+      pictureRetryAt_ = now + pictureRetryDelayMs;
+      return false;
     }
   }
-  if (!picturePlayer_ || !picturePlayer_->open(picture.path))
+  if (!picturePlayer_->open(picture.path))
   {
-    const bool hadFrame = static_cast<bool>(picturePixels_);
-    picturePixels_.reset();
-    return hadFrame;
+    releasePicturePlayback();
+    pictureRetryAt_ = now + pictureRetryDelayMs;
+    return false;
   }
 
   const auto width = picturePlayer_->getWidth();
   const auto height = picturePlayer_->getHeight();
-  const size_t pixelCount = static_cast<size_t>(width) * height;
   if (width != activePicture_.width || height != activePicture_.height)
   {
-    picturePixels_.reset();
     activePicture_.width = width;
     activePicture_.height = height;
-    pictureAllocationAt_ = now;
-  }
-  if (!picturePixels_)
-  {
-    if (pixelCount == 0 || static_cast<int32_t>(now - pictureAllocationAt_) < 0)
+    for (const auto &display : displays_)
     {
-      return false;
-    }
-    picturePixels_.reset(new (std::nothrow) uint16_t[pixelCount]());
-    if (!picturePixels_)
-    {
-      Serial.printf("[E] Insufficient memory for ear GIF %s\n", picture.path.c_str());
-      pictureAllocationAt_ = now + 1000;
-      return false;
+      if (!display->preparePicture(activePicture_))
+      {
+        Serial.printf("[E] Insufficient memory for the ear GIF samples: %s\n", picture.path.c_str());
+        releasePicturePlayback();
+        pictureRetryAt_ = now + pictureRetryDelayMs;
+        return false;
+      }
     }
   }
 
-  const bool frameReady = picturePlayer_->playFrame(
-      [this, pixelCount](bool firstFrame) {
+  const bool frameReady = picturePlayer_->playScanlines(
+      [this](bool firstFrame) {
         if (firstFrame)
         {
-          std::fill_n(picturePixels_.get(), pixelCount, 0);
+          for (const auto &display : displays_)
+          {
+            display->clearPicture();
+          }
         }
       },
-      [this, width, height](int x, int y, uint16_t color) {
-        if (x >= 0 && x < width && y >= 0 && y < height)
+      [this, width](const GifPlayer::Scanline &line) {
+        for (const auto &display : displays_)
         {
-          picturePixels_[static_cast<size_t>(y) * width + x] = color;
+          display->readPictureLine(line, width);
         }
       });
   if (!picturePlayer_->isOpen())
   {
-    picturePixels_.reset();
+    releasePicturePlayback();
+    pictureRetryAt_ = now + pictureRetryDelayMs;
     return true;
   }
+  pictureReady_ = pictureReady_ || frameReady;
   return frameReady;
+}
+
+void EarController::releasePicturePlayback()
+{
+  for (const auto &display : displays_)
+  {
+    display->releasePicture();
+  }
+  picturePlayer_.reset();
+  activePicture_.width = 0;
+  activePicture_.height = 0;
+  pictureReady_ = false;
 }
 
 void EarController::update()
@@ -266,9 +351,8 @@ void EarController::update()
   }
   else if (picturePlayer_ || !activePicture_.path.isEmpty())
   {
-    picturePlayer_.reset();
-    picturePixels_.reset();
-    activePicture_ = Picture();
+    releasePicturePlayback();
+    activePicture_.path = "";
   }
 
   if (changed)
@@ -276,7 +360,7 @@ void EarController::update()
     lastBrightness_ = brightness;
     for (const auto &display : displays_)
     {
-      display->update(activeEar_, brightness, activePicture_, picturePixels_.get());
+      display->update(activeEar_, brightness, pictureReady_);
     }
   }
   else if (millis() - lastShowAt_ >= earRefreshIntervalMs)
