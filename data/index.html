@@ -488,8 +488,27 @@
 
     .detail-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
       gap: 14px;
+    }
+
+    #emotionForm {
+      display: grid;
+      gap: 14px;
+    }
+
+    .emotion-display-settings {
+      min-width: 0;
+      margin: 0;
+      padding: 12px;
+      border: 1px solid rgba(28, 39, 51, 0.16);
+      border-radius: 14px;
+    }
+
+    .emotion-display-settings legend {
+      padding: 0 6px;
+      font-weight: 600;
+      color: #2f3d4f;
     }
 
     .field {
@@ -522,7 +541,8 @@
     }
 
     .gradient-controls[hidden],
-    .solid-controls[hidden] {
+    .solid-controls[hidden],
+    #earAnimationControls[hidden] {
       display: none;
     }
 
@@ -676,22 +696,30 @@
           <h3 id="emotionDetailTitle">New emotion</h3>
         </div>
         <form id="emotionForm">
-          <div class="detail-grid">
-            <div class="field">
-              <label for="emotionNameInput">Emotion name</label>
-              <input id="emotionNameInput" type="text" placeholder="Happy" required>
-            </div>
+          <div class="field">
+            <label for="emotionNameInput">Emotion name</label>
+            <input id="emotionNameInput" type="text" placeholder="Happy" required>
+          </div>
+          <fieldset class="emotion-display-settings">
+            <legend>Main display</legend>
             <div class="field">
               <label for="emotionPathSelect">Animation file</label>
               <select id="emotionPathSelect" required></select>
-              <small>Choose an existing uploaded animation file.</small>
             </div>
+          </fieldset>
+          <fieldset class="emotion-display-settings detail-grid">
+            <legend>Ear panels</legend>
             <div class="field">
-              <label for="emotionColorMode">Ear mode</label>
+              <label for="emotionColorMode">Graphic</label>
               <select id="emotionColorMode">
-                <option value="solid">Color</option>
+                <option value="solid">Solid color</option>
                 <option value="gradient">Gradient</option>
+                <option value="animation">Animation</option>
               </select>
+            </div>
+            <div id="earAnimationControls" class="field" hidden>
+              <label for="emotionEarPathSelect">Ear animation file</label>
+              <select id="emotionEarPathSelect" required disabled></select>
             </div>
             <div id="solidControls" class="field solid-controls">
               <label for="emotionSolidColor">Ear color</label>
@@ -722,7 +750,6 @@
                     <input id="emotionGradientAngle" type="range" min="0" max="1" step="0.01" value="0">
                     <span id="emotionGradientAngleValue" class="slider-readout">0.00 → 0.00 rad</span>
                   </div>
-                  <small>UI uses 0–1; save converts it to 0–2π for the API.</small>
                 </div>
                 <div class="field full">
                   <label for="emotionGradientMidpoint">Gradient midpoint</label>
@@ -737,7 +764,7 @@
                 </div>
               </div>
             </div>
-          </div>
+          </fieldset>
           <div class="detail-actions">
             <button id="emotionCancel" class="secondary" type="button">Cancel</button>
             <button id="emotionSave" type="submit">Save</button>
@@ -873,6 +900,9 @@
         return normalizeUnit(value, 0) * 360;
       }
       function buildPreviewStyle(emotion) {
+        if (emotion && emotion.earColorMode === "animation") {
+          return normalizeHex(emotion.earPicture && emotion.earPicture.backupColor, "#000000");
+        }
         if (emotion && emotion.earColorMode === "gradient") {
           var gradient = emotion.gradient || {};
           var from = normalizeHex(gradient.from, "#44AAFF");
@@ -901,6 +931,8 @@
       var emotionForm = $("emotionForm");
       var emotionNameInput = $("emotionNameInput");
       var emotionPathSelect = $("emotionPathSelect");
+      var emotionEarPathSelect = $("emotionEarPathSelect");
+      var earAnimationControls = $("earAnimationControls");
       var emotionColorMode = $("emotionColorMode");
       var solidControls = $("solidControls");
       var gradientControls = $("gradientControls");
@@ -994,24 +1026,33 @@
         });
       }
 
-      function updateEmotionFormOptions() {
-        emotionPathSelect.innerHTML = "";
-        if (!animationFiles.length) {
+      function populateAnimationSelect(select, includePrompt) {
+        var current = select.value;
+        select.innerHTML = "";
+        if (includePrompt || !animationFiles.length) {
           var emptyOption = document.createElement("option");
           emptyOption.value = "";
-          emptyOption.textContent = "No uploaded files available";
-          emotionPathSelect.appendChild(emptyOption);
-          emotionPathSelect.disabled = true;
-          return;
+          emptyOption.textContent = animationFiles.length ? "Choose an animation" : "No uploaded animations available";
+          select.appendChild(emptyOption);
         }
 
-        emotionPathSelect.disabled = false;
         animationFiles.forEach(function (file) {
           var option = document.createElement("option");
           option.value = file.path;
           option.textContent = file.path;
-          emotionPathSelect.appendChild(option);
+          select.appendChild(option);
         });
+        if (current) {
+          select.value = current;
+          if (includePrompt && !select.value) select.value = "";
+        }
+      }
+
+      function updateEmotionFormOptions() {
+        populateAnimationSelect(emotionPathSelect, false);
+        populateAnimationSelect(emotionEarPathSelect, true);
+        emotionPathSelect.disabled = !animationFiles.length;
+        applyEmotionModeVisibility();
       }
 
       function getFileNameFromPath(path) {
@@ -1036,6 +1077,8 @@
         var mode = emotionColorMode.value;
         solidControls.hidden = mode !== "solid";
         gradientControls.hidden = mode !== "gradient";
+        earAnimationControls.hidden = mode !== "animation";
+        emotionEarPathSelect.disabled = mode !== "animation" || !animationFiles.length;
       }
 
       function updateGradientPreview() {
@@ -1066,11 +1109,10 @@
       }
 
       function getEmotionPayloadFromForm() {
-        var mode = emotionColorMode.value === "gradient" ? "gradient" : "solid";
-        return {
+        var payload = {
           name: emotionNameInput.value.trim(),
           path: emotionPathSelect.value,
-          earColorMode: mode,
+          earColorMode: emotionColorMode.value,
           earColor: normalizeHex(emotionSolidColor.value, "#FFFFFF"),
           gradient: {
             from: normalizeHex(emotionGradientFrom.value, "#44AAFF"),
@@ -1079,6 +1121,10 @@
             midpoint: normalizeUnit(emotionGradientMidpoint.value, 0.5)
           }
         };
+        if (payload.earColorMode === "animation") {
+          payload.earPicture = { path: emotionEarPathSelect.value };
+        }
+        return payload;
       }
 
       function hideEmotionForm() {
@@ -1092,7 +1138,6 @@
         emotionGradientAngle.value = "0";
         emotionGradientMidpoint.value = "0.5";
         updateEmotionFormOptions();
-        applyEmotionModeVisibility();
         updateSolidColorPreview();
         updateGradientPreview();
       }
@@ -1107,8 +1152,10 @@
 
         if (mode === "edit" && emotion) {
           emotionNameInput.value = emotion.name || "";
-          emotionPathSelect.value = emotion.path || animationFiles[0] && animationFiles[0].path || "";
-          emotionColorMode.value = emotion.earColorMode === "gradient" ? "gradient" : "solid";
+          emotionPathSelect.value = emotion.path || "";
+          emotionColorMode.value = emotion.earColorMode || "solid";
+          emotionEarPathSelect.value = emotion.earPicture && emotion.earPicture.path || "";
+          if (!emotionEarPathSelect.value) emotionEarPathSelect.value = "";
           emotionSolidColor.value = normalizeHex(emotion.earColor, "#FFFFFF");
           emotionGradientFrom.value = normalizeHex(emotion.gradient && emotion.gradient.from, "#44AAFF");
           emotionGradientTo.value = normalizeHex(emotion.gradient && emotion.gradient.to, "#FF66CC");
@@ -1118,6 +1165,7 @@
           emotionNameInput.value = "";
           emotionPathSelect.value = animationFiles[0] ? animationFiles[0].path : "";
           emotionColorMode.value = "solid";
+          emotionEarPathSelect.value = "";
           emotionSolidColor.value = "#FFFFFF";
           emotionGradientFrom.value = "#44AAFF";
           emotionGradientTo.value = "#FF66CC";
@@ -1148,7 +1196,8 @@
 
           var preview = document.createElement("div");
           preview.className = "emotion-preview";
-          preview.style.background = buildPreviewStyle(emotion);
+          var previewStyle = buildPreviewStyle(emotion);
+          preview.style.background = previewStyle;
 
           var body = document.createElement("div");
           body.className = "emotion-body";
@@ -1195,17 +1244,20 @@
 
           var modeChip = document.createElement("div");
           modeChip.className = "emotion-chip";
-          modeChip.textContent = emotion.earColorMode === "gradient" ? "Gradient" : "Color";
+          modeChip.textContent = { gradient: "Gradient", animation: "Animation" }[emotion.earColorMode] || "Color";
 
           var colorChip = document.createElement("div");
           colorChip.className = "emotion-chip";
           var swatch = document.createElement("span");
           swatch.className = "color-swatch";
-          swatch.style.background = buildPreviewStyle(emotion);
+          swatch.style.background = previewStyle;
           var chipText = document.createElement("span");
-          chipText.textContent = emotion.earColorMode === "gradient"
-            ? normalizeHex(emotion.gradient && emotion.gradient.from, "#44AAFF") + " → " + normalizeHex(emotion.gradient && emotion.gradient.to, "#FF66CC")
-            : normalizeHex(emotion.earColor, "#FFFFFF");
+          chipText.textContent = previewStyle;
+          if (emotion.earColorMode === "animation") {
+            chipText.textContent = getFileNameFromPath(emotion.earPicture && emotion.earPicture.path);
+          } else if (emotion.earColorMode === "gradient") {
+            chipText.textContent = normalizeHex(emotion.gradient && emotion.gradient.from, "#44AAFF") + " → " + normalizeHex(emotion.gradient && emotion.gradient.to, "#FF66CC");
+          }
           colorChip.appendChild(swatch);
           colorChip.appendChild(chipText);
 
@@ -1303,8 +1355,13 @@
           return;
         }
         if (!payload.path) {
-          setText(emotionStatus, "Animation file is required.");
+          setText(emotionStatus, "Choose a main display animation.");
           emotionPathSelect.focus();
+          return;
+        }
+        if (payload.earPicture && !payload.earPicture.path) {
+          setText(emotionStatus, "Choose an ear animation.");
+          emotionEarPathSelect.focus();
           return;
         }
 
@@ -1687,11 +1744,6 @@
           .then(function (text) {
             setText(filesStatus, text);
             return refreshFiles();
-          })
-          .then(function () {
-            if (emotionPathSelect.value === name) {
-              emotionPathSelect.value = animationFiles[0] ? animationFiles[0].path : "";
-            }
           })
           .catch(function (error) {
             setText(filesStatus, "Error: " + error.message);

@@ -19,7 +19,7 @@ public:
   bool setFromHex(const String &fromHex, const String &toHex, float angle, float midpoint);
   Color rasterize(int index, int length, const RasterDisplay &display) const;
   void serialize(JsonVariant gradientJson) const;
-  bool deserialize(const JsonObject &obj, String &error);
+  bool deserialize(JsonObjectConst obj, String &error);
 
 private:
   float clampUnit(float value) const;
@@ -31,6 +31,7 @@ enum class ColorMode
 {
   Solid,
   Gradient,
+  Animation,
 };
 
 #endif // GRADIENT_HPP

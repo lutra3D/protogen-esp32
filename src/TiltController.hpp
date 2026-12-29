@@ -9,9 +9,11 @@
 #include "EmotionState.hpp"
 #include "float_helper.hpp"
 
+class EarController;
+
 class TiltController {
 public:
-  explicit TiltController(EmotionState &emotionState, uint8_t sdaPin, uint8_t sclPin);
+  TiltController(EmotionState &emotionState, EarController &earController, uint8_t sdaPin, uint8_t sclPin);
 
   bool begin();
   void update();
@@ -23,6 +25,7 @@ private:
   void handleTiltChange(const String &targetEmotion);
 
   EmotionState &emotionState_;
+  EarController &earController_;
   uint8_t sdaPin_;
   uint8_t sclPin_;
   std::unique_ptr<MPU6050> mpu6050_;

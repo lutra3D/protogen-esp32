@@ -1,7 +1,7 @@
 #include "WebEndpoints/Files/FileEndpoint.hpp"
 
 #include <LittleFS.h>
-#include "FaceDisplay/AnimationStream.hpp"
+#include "Graphics/AnimationStream.hpp"
 
 #include <FS.h>
 #include <memory>

@@ -1,8 +1,10 @@
 # PAN1 animation file format (`.anim`)
 
-PAN1 stores a sequence of complete RGB565 frames. The ESP32 reads runs of
-identical pixels from LittleFS through a 128-byte buffer and draws them directly
-to the display driver. The player needs no GIF decoder or separate frame buffer.
+PAN1 stores a sequence of complete RGB565 frames. Each player reads runs of
+identical pixels from LittleFS through a 128-byte buffer. The face draws each
+run to its display driver. The ears use a four-byte lookup entry per LED in
+one panel of each output and write directly to the NeoPixel buffer. Both
+displays play without allocating a separate frame buffer.
 
 ## Creating files
 
@@ -16,8 +18,9 @@ node tools/convert.cjs animations/*.gif
 The command writes `.anim` files to `data/anims/`, replacing files with matching
 base names. Both paths use the same [encoder](../data/animation.js). It
 composites GIF frames, maps uncovered pixels to black and discards alpha.
-Use the combined dimensions of your panels. Playback starts at the top left
-without scaling.
+For the face, use the combined dimensions of your panels. Playback starts at
+the top left at the original size. For the ears, each panel samples the full
+image using nearest-neighbor sampling across that panel's LED coordinates.
 
 ## Binary layout
 
@@ -35,7 +38,7 @@ The file contains a 10-byte header followed immediately by the declared frames.
 
 Each frame begins with a 2-byte delay in centiseconds. Multiply by 10 to
 obtain milliseconds. A stored delay of zero selects the 100 ms default.
-The [player](../src/FaceDisplay/AnimationFaceDisplay.cpp) rewinds the file
+The [player](../src/Graphics/AnimationPlayer.hpp) rewinds the file
 after the last frame and loops indefinitely. PAN1 has no loop-count field.
 
 ### Pixel runs
@@ -56,7 +59,7 @@ records. The frame ends when the counts total exactly `width × height`.
 There is no terminator or padding. The next byte begins the next delay, or
 the file ends if this was the last frame.
 
-The [stream reader](../src/FaceDisplay/AnimationStream.hpp) rejects invalid
+The [stream reader](../src/Graphics/AnimationStream.hpp) rejects invalid
 headers, zero-length runs, runs that exceed the remaining canvas, truncated
 records and extra bytes after the final frame.
 

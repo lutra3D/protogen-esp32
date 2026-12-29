@@ -17,8 +17,6 @@ public:
   void registerEndpoint(AsyncWebServer &server);
 
 private:
-  bool parseEmotionDefinitionJson(const String &jsonPayload,  EmotionDefinition &emotion, String &error) const;
-  void applyEmotionEarColor(const EmotionDefinition *emotion);
   void handleGet(AsyncWebServerRequest *request);
   Response handlePost(AsyncWebServerRequest *request, JsonDocument &doc);
   Response handlePut(AsyncWebServerRequest *request, JsonDocument &doc);

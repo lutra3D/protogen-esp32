@@ -8,6 +8,9 @@
 class AnimationStream
 {
 public:
+  static constexpr uint16_t maxWidth = 320;
+  static constexpr uint16_t maxHeight = 128;
+
   template<class Source>
   bool begin(Source &file)
   {
@@ -18,10 +21,12 @@ public:
     width_ = word(header + 4);
     height_ = word(header + 6);
     remaining_ = word(header + 8);
-    return width_ && width_ <= 320 && height_ && height_ <= 128 && remaining_;
+    return width_ && width_ <= maxWidth && height_ && height_ <= maxHeight && remaining_;
   }
 
   bool finished() const { return remaining_ == 0; }
+  uint16_t width() const { return width_; }
+  uint16_t height() const { return height_; }
 
   template<class Source, class DrawRun>
   bool frame(Source &file, uint32_t &delayMs, DrawRun draw)
