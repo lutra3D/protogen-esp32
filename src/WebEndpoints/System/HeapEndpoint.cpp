@@ -13,10 +13,11 @@ constexpr size_t kJsonSampleBytes = sizeof(",[4294967295,4294967295,4294967295]"
 
 void HeapEndpoint::registerEndpoint(AsyncWebServer &server)
 {
-  server.on("/heap", HTTP_GET, [this](AsyncWebServerRequest *request)
-            { handleGet(request); });
+  // ESPAsyncWebServer picks the first match, and /heap also matches child paths.
   server.on("/heap/samples", HTTP_GET, [this](AsyncWebServerRequest *request)
             { handleGetSamples(request); });
+  server.on("/heap", HTTP_GET, [this](AsyncWebServerRequest *request)
+            { handleGet(request); });
 }
 
 void HeapEndpoint::beginSampling()
