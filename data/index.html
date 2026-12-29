@@ -752,12 +752,12 @@
      
       <form id="uploadForm">
         <div class="display-row">
-          <label for="fileInput">File:</label>
+          <label for="fileInput">GIF file:</label>
           <input id="fileInput" type="file" accept=".gif" required>
         </div>
         <div class="display-row">
           <label for="fileName">Name:</label>
-          <input id="fileName" type="text" placeholder="example.gif" required>
+          <input id="fileName" type="text" placeholder="example.anim" required>
         </div>
         <div class="row">
           <button type="submit">Upload</button>
@@ -845,6 +845,8 @@
     <p>Lutra 3D, 2025</p>
   </main>
 
+  <script src="/omggif.js"></script>
+  <script src="/animation.js"></script>
   <script>
     (function () {
       function $(id) { return document.getElementById(id); }
@@ -941,8 +943,8 @@
       };
 
       fileInput.addEventListener("change", function () {
-        if (fileInput.files.length && !fileNameInput.value) {
-          fileNameInput.value = fileInput.files[0].name;
+        if (fileInput.files.length) {
+          fileNameInput.value = fileInput.files[0].name.replace(/\.gif$/i, ".anim");
         }
       });
 
@@ -1535,7 +1537,7 @@
         });
       }
 
-      uploadForm.addEventListener("submit", function (event) {
+      uploadForm.addEventListener("submit", async function (event) {
         event.preventDefault();
         if (!fileInput.files.length) {
           setText(uploadStatus, "Please choose a file.");
@@ -1547,19 +1549,19 @@
           setText(uploadStatus, "File name is required.");
           return;
         }
-        setText(uploadStatus, "Uploading...");
-
-        var formData = new FormData();
-        formData.append("file", file, name);
-        fetchText("/file", {
-          method: "POST",
-          body: formData
-        }).then(function (text) {
+        try {
+          setText(uploadStatus, "Converting GIF…");
+          const animation = encodeAnimation(new Uint8Array(await file.arrayBuffer()));
+          name = name.replace(/\.(gif|anim)$/i, "") + ".anim";
+          const formData = new FormData();
+          formData.append("file", new Blob([animation]), name);
+          setText(uploadStatus, "Uploading " + name + "…");
+          const text = await fetchText("/file", {method: "POST", body: formData});
           setText(uploadStatus, text);
           refreshFiles();
-        }).catch(function (error) {
+        } catch (error) {
           setText(uploadStatus, "Error: " + error.message);
-        });
+        }
       });
 
       function renderFileList(files) {
@@ -1628,7 +1630,7 @@
           allFiles = Array.isArray(files) ? files : [];
           animationFiles = allFiles.filter(function (file) {
             var filePath = (file && file.path) ? String(file.path) : "";
-            return filePath.startsWith("/anims/") && filePath.toLowerCase().endsWith(".gif");
+            return filePath.startsWith("/anims/") && filePath.toLowerCase().endsWith(".anim");
           });
           renderFileList(allFiles);
           updateEmotionFormOptions();

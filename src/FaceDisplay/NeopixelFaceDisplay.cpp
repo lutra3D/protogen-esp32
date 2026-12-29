@@ -4,7 +4,7 @@
 
 NeopixelFaceDisplay::NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint16_t panelWidth, uint16_t panelHeight,
                                            LedBrightnessController &brightnessController)
-    : GifFaceDisplay(),
+    : AnimationFaceDisplay(),
       leftPin_(leftPin),
       rightPin_(rightPin),
       panelWidth_(panelWidth),
@@ -17,10 +17,6 @@ NeopixelFaceDisplay::NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint
 {
 }
 
-NeopixelFaceDisplay::~NeopixelFaceDisplay()
-{
-  closeEmotion();
-}
 
 bool NeopixelFaceDisplay::begin()
 {
@@ -41,7 +37,7 @@ bool NeopixelFaceDisplay::begin()
   rightPanel_.show();
 
   initialized_ = true;
-  return initGif();
+  return true;
 }
 
 bool NeopixelFaceDisplay::displayReady() const

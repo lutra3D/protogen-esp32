@@ -1,18 +1,18 @@
 #include "EmotionState.hpp"
 
 EmotionState::EmotionState()
-    : currentEmotion_("/anims/neutral.gif"),
-      previousEmotion_("/anims/neutral.gif"),
-      tiltUpEmotion_("/anims/happy.gif"),
-      tiltSideEmotion_("/anims/confused.gif")
+    : currentEmotion_("/anims/neutral.anim"),
+      previousEmotion_("/anims/neutral.anim"),
+      tiltUpEmotion_("/anims/happy.anim"),
+      tiltSideEmotion_("/anims/confused.anim")
 {
   seedEmotionDefinitions({
-      EmotionDefinition("Blush", "/anims/blush.gif", Color(0, 0, 0), Gradient(Color(0, 0, 0), Color(255, 192, 203), 0.0f, 0.5f), ColorMode::Gradient),
-      EmotionDefinition("Cute", "/anims/cute.gif", Color(255, 192, 203), Gradient(), ColorMode::Solid),
-      EmotionDefinition("Evil", "/anims/evil.gif", Color(0, 0, 0), Gradient(), ColorMode::Solid),
-      EmotionDefinition("Happy", "/anims/happy.gif", Color(255, 255, 0), Gradient(), ColorMode::Solid),
-      EmotionDefinition("Neutral", "/anims/neutral.gif", Color(255, 255, 255), Gradient(), ColorMode::Solid),
-      EmotionDefinition("Sad", "/anims/sad.gif", Color(0, 0, 255), Gradient(), ColorMode::Solid),
+      EmotionDefinition("Blush", "/anims/blush.anim", Color(0, 0, 0), Gradient(Color(0, 0, 0), Color(255, 192, 203), 0.0f, 0.5f), ColorMode::Gradient),
+      EmotionDefinition("Cute", "/anims/cute.anim", Color(255, 192, 203), Gradient(), ColorMode::Solid),
+      EmotionDefinition("Evil", "/anims/evil.anim", Color(0, 0, 0), Gradient(), ColorMode::Solid),
+      EmotionDefinition("Happy", "/anims/happy.anim", Color(255, 255, 0), Gradient(), ColorMode::Solid),
+      EmotionDefinition("Neutral", "/anims/neutral.anim", Color(255, 255, 255), Gradient(), ColorMode::Solid),
+      EmotionDefinition("Sad", "/anims/sad.anim", Color(0, 0, 255), Gradient(), ColorMode::Solid),
   });
 }
 

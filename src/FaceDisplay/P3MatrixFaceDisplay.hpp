@@ -1,9 +1,10 @@
 #ifndef P3MATRIXFACEDISPLAY_HPP
 #define P3MATRIXFACEDISPLAY_HPP
 
-#include "GifFaceDisplay.hpp"
+#include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+#include "AnimationFaceDisplay.hpp"
 
-class P3MatrixFaceDisplay : public GifFaceDisplay
+class P3MatrixFaceDisplay : public AnimationFaceDisplay
 {
 public:
   static constexpr uint8_t addressEPin = 18;
