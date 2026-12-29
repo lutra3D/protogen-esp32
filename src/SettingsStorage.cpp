@@ -4,6 +4,16 @@
 #include <FS.h>
 #include <LittleFS.h>
 
+static String animationPath(String path)
+{
+  if (path.endsWith(".gif"))
+  {
+    path.remove(path.length() - 4);
+    path += ".anim";
+  }
+  return path;
+}
+
 SettingsStorage::SettingsStorage(EmotionState &emotionState,
                                  FanController &fanController,
                                  LedBrightnessController &brightnessController,
@@ -52,6 +62,7 @@ bool SettingsStorage::load()
         Serial.printf("[E] Invalid emotion in settings: %s\n", emotionError.c_str());
         return false;
       }
+      emotion.path = animationPath(emotion.path);
       loadedEmotions.push_back(emotion);
     }
     emotionState_.seedEmotionDefinitions(loadedEmotions);
@@ -59,7 +70,7 @@ bool SettingsStorage::load()
 
   if (document["currentEmotion"].is<String>())
   {
-    emotionState_.setCurrentEmotion(document["currentEmotion"].as<String>());
+    emotionState_.setCurrentEmotion(animationPath(document["currentEmotion"].as<String>()));
   }
 
   const JsonArrayConst savedFans = document["fans"].as<JsonArrayConst>();

@@ -1,7 +1,7 @@
 #include "P3MatrixFaceDisplay.hpp"
 
 P3MatrixFaceDisplay::P3MatrixFaceDisplay(int panelResX, int panelResY, int panelChainLength)
-    : GifFaceDisplay(),
+    : AnimationFaceDisplay(),
       display_(nullptr),
       colorBlue_(0),
       colorBlack_(0),
@@ -13,7 +13,6 @@ P3MatrixFaceDisplay::P3MatrixFaceDisplay(int panelResX, int panelResY, int panel
 
 P3MatrixFaceDisplay::~P3MatrixFaceDisplay()
 {
-    closeEmotion();
 
     if (display_ != nullptr)
     {
@@ -47,7 +46,7 @@ bool P3MatrixFaceDisplay::begin()
     display_->setCursor(12, 10);
     display_->println("Lutra 3D");
 
-    return initGif();
+    return true;
 }
 
 void P3MatrixFaceDisplay::drawPixel(int x, int y, Color color)

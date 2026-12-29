@@ -98,7 +98,7 @@ Ready-to-run API samples are in `test/http-files/*.http`.
 ## 🛠️ Tools and dependencies
 
 - Build: [PlatformIO](https://platformio.org/) (Arduino framework, `espressif32`).
-- Core libs: `ESPAsyncWebServer`, `AsyncTCP`, `ElegantOTA`, `NimBLE-Arduino`, `ArduinoJson`, `ESP32-HUB75-MatrixPanel-DMA`, `AnimatedGIF`, `MPU6050_tockn`, `Adafruit_NeoPixel`, `Adafruit GFX`, `Adafruit SSD1306`, `esp32-sh1106-oled`.
+- Core libs: `ESPAsyncWebServer`, `AsyncTCP`, `ElegantOTA`, `NimBLE-Arduino`, `ArduinoJson`, `ESP32-HUB75-MatrixPanel-DMA`, `MPU6050_tockn`, `Adafruit_NeoPixel`, `Adafruit GFX`, `Adafruit SSD1306`, `esp32-sh1106-oled`.
 - Exact versions/sources: `platformio.ini`.
 
 ## 🚀 Setup
@@ -121,6 +121,12 @@ Ready-to-run API samples are in `test/http-files/*.http`.
    pio device monitor -b 115200
    ```
 6. Connect to the AP and open `http://192.168.4.1`.
+
+## Animations
+
+Choose a GIF in File Manager. The browser uses the bundled [omggif 1.0.10](https://github.com/deanm/omggif) decoder offline and uploads a composited `.anim` file to `/anims/`. Use the dimensions of your combined panels. Frames are drawn from the top left without scaling, with transparent pixels mapped to black. Detailed images can take more flash space than the original GIF.
+
+To regenerate the bundled files, run `node tools/convert.cjs animations/*.gif` from the repository root. Direct API clients should send converted `.anim` files to `/file`. The firmware validates the temporary file before replacing an animation.
 
 ## 🗺️ Project layout
 

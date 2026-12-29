@@ -3,15 +3,14 @@
 
 #include <Adafruit_NeoPixel.h>
 
-#include "GifFaceDisplay.hpp"
+#include "AnimationFaceDisplay.hpp"
 #include "LedBrightnessController.hpp"
 
-class NeopixelFaceDisplay : public GifFaceDisplay
+class NeopixelFaceDisplay : public AnimationFaceDisplay
 {
 public:
   NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint16_t panelWidth, uint16_t panelHeight,
                       LedBrightnessController &brightnessController);
-  ~NeopixelFaceDisplay() override;
 
   bool begin() override;
   bool displayReady() const override;

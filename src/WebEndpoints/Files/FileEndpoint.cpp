@@ -1,12 +1,27 @@
 #include "WebEndpoints/Files/FileEndpoint.hpp"
 
 #include <LittleFS.h>
+#include "FaceDisplay/AnimationStream.hpp"
 
 #include <FS.h>
 #include <memory>
 
 namespace
 {
+bool validAnimation(const String &path)
+{
+  File file = LittleFS.open(path, FILE_READ);
+  AnimationStream stream;
+  if (!file || !stream.begin(file)) return false;
+  uint32_t duration;
+  while (!stream.finished())
+  {
+    if (!stream.frame(file, duration, [](uint32_t, uint16_t, uint8_t, uint16_t) {}))
+      return false;
+  }
+  return true;
+}
+
 constexpr size_t kDownloadChunkSizeBytes = 1024;
 constexpr size_t kMaxDownloadBytes = 512 * 1024;
 constexpr uint32_t kMinDownloadFreeHeapBytes = 20 * 1024;
@@ -249,6 +264,9 @@ void FileEndpoint::initializeUploadContext(AsyncWebServerRequest *request,
     return;
   }
 
+  if (filename.endsWith(".anim") && filename.indexOf('/') < 0)
+    filename = "/anims/" + filename;
+
   if (!normalizeFilePath(filename, context->targetPath, true))
   {
     context->error = true;
@@ -319,6 +337,15 @@ void FileEndpoint::finalizeUpload(AsyncWebServerRequest *request)
     {
       fileManager_.removeFile(context->tempPath);
     }
+    return;
+  }
+
+  if (context->targetPath.endsWith(".anim") && !validAnimation(context->tempPath))
+  {
+    context->error = true;
+    context->statusCode = 400;
+    context->message = F("Invalid animation file.");
+    fileManager_.removeFile(context->tempPath);
     return;
   }
 
