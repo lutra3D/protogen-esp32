@@ -8,7 +8,8 @@ namespace {
 constexpr uint32_t kHeapCapabilities = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 constexpr uint64_t kSampleIntervalUs = 5000000;
 constexpr size_t kJsonEnvelopeBytes = sizeof("{\"minimumFreeBytes\":4294967295,\"samples\":[]}") - 1;
-constexpr size_t kJsonSampleBytes = sizeof(",[4294967295,4294967295,4294967295]") - 1;
+constexpr size_t kJsonSampleBytes = sizeof(",[4294967295,4294967295,4294967295,4294967295]") - 1;
+constexpr size_t kJsonLineBytes = kJsonEnvelopeBytes > kJsonSampleBytes ? kJsonEnvelopeBytes : kJsonSampleBytes;
 }
 
 void HeapEndpoint::registerEndpoint(AsyncWebServer &server)
@@ -46,10 +47,11 @@ void HeapEndpoint::sample()
   const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000000);
   multi_heap_info_t info;
   heap_caps_get_info(&info, kHeapCapabilities);
+  const uint32_t freeInternalRamBytes = ESP.getFreeHeap();
 
   portENTER_CRITICAL(&samplesLock_);
   samples_[nextSample_] = {now, static_cast<uint32_t>(info.total_free_bytes),
-                          static_cast<uint32_t>(info.largest_free_block)};
+                          static_cast<uint32_t>(info.largest_free_block), freeInternalRamBytes};
   nextSample_ = (nextSample_ + 1) % kSampleCapacity;
   if (sampleCount_ < kSampleCapacity)
   {
@@ -75,17 +77,18 @@ void HeapEndpoint::handleGetSamples(AsyncWebServerRequest *request)
   }
   portEXIT_CRITICAL(&samplesLock_);
 
-  // Each sample is [uptime seconds, free bytes, largest free block bytes].
+  // Each sample is [uptime seconds, free heap bytes, largest block bytes, free internal RAM bytes].
   const uint32_t minimumFreeBytes = heap_caps_get_minimum_free_size(kHeapCapabilities);
   auto *response = request->beginResponseStream("application/json", kJsonEnvelopeBytes + count * kJsonSampleBytes);
-  char text[kJsonEnvelopeBytes + 1];
+  char text[kJsonLineBytes + 1];
   size_t expected = snprintf(text, sizeof(text), "{\"minimumFreeBytes\":%" PRIu32 ",\"samples\":[", minimumFreeBytes);
   size_t written = response->print(text);
   for (size_t i = 0; i < count; ++i)
   {
     const HeapSample &sample = snapshot[i];
-    expected += snprintf(text, sizeof(text), "%s[%" PRIu32 ",%" PRIu32 ",%" PRIu32 "]",
-                         i == 0 ? "" : ",", sample.uptimeSeconds, sample.freeBytes, sample.largestFreeBlockBytes);
+    expected += snprintf(text, sizeof(text), "%s[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 "]",
+                         i == 0 ? "" : ",", sample.uptimeSeconds, sample.freeBytes,
+                         sample.largestFreeBlockBytes, sample.freeInternalRamBytes);
     written += response->print(text);
   }
   written += response->print("]}");

@@ -15,6 +15,7 @@ private:
     uint32_t uptimeSeconds;
     uint32_t freeBytes;
     uint32_t largestFreeBlockBytes;
+    uint32_t freeInternalRamBytes;
   };
 
   static constexpr size_t kSampleCapacity = 60;

@@ -346,6 +346,7 @@
     }
 
     .heap-metrics {
+      --heap-ram: #9e4c15;
       --heap-free: #464fc8;
       --heap-block: #087c69;
       display: grid;
@@ -376,6 +377,10 @@
 
     .heap-key.block {
       border-top: 2px dashed var(--heap-block);
+    }
+
+    .heap-key.ram {
+      border-top: 2px dotted var(--heap-ram);
     }
 
     .heap-history {
@@ -867,7 +872,11 @@
       </div>
       <dl id="heapMetrics" class="heap-metrics">
         <div>
-          <dt><span class="heap-key" aria-hidden="true"></span>Free heap</dt>
+          <dt><span class="heap-key ram" aria-hidden="true"></span>Free internal RAM</dt>
+          <dd id="ramValue" class="value">--</dd>
+        </div>
+        <div>
+          <dt><span class="heap-key" aria-hidden="true"></span>Free 8-bit heap</dt>
           <dd id="heapValue" class="value">--</dd>
         </div>
         <div>
@@ -875,13 +884,13 @@
           <dd id="heapLargest" class="value">--</dd>
         </div>
         <div>
-          <dt>Lowest since boot</dt>
+          <dt>Lowest 8-bit heap since boot</dt>
           <dd id="heapMinimum" class="value">--</dd>
         </div>
       </dl>
       <figure id="heapHistory" class="heap-history" hidden>
-        <canvas id="heapChart" role="img" aria-label="Free heap and largest free block over time"></canvas>
-        <figcaption>Internal heap sampled every 5 seconds</figcaption>
+        <canvas id="heapChart" role="img" aria-label="Free internal RAM, free 8-bit heap, and largest free block over time"></canvas>
+        <figcaption>Internal memory sampled every 5 seconds</figcaption>
       </figure>
       <div id="heapStatus" class="status" role="status">Waiting for the first sample…</div>
     </section>
@@ -983,6 +992,7 @@
       var earBrightnessText = $("earBrightnessText");
       var earBrightnessValue = $("earBrightnessValue");
       var earStatus = $("earStatus");
+      var ramValue = $("ramValue");
       var heapValue = $("heapValue");
       var heapLargest = $("heapLargest");
       var heapMinimum = $("heapMinimum");
@@ -1595,7 +1605,9 @@
         var firstTime = heapSamples[0][0];
         var latestTime = heapSamples[heapSamples.length - 1][0];
         var span = latestTime - firstTime;
-        var peak = heapSamples.reduce(function (maximum, sample) { return Math.max(maximum, sample[1]); }, 0);
+        var peak = heapSamples.reduce(function (maximum, sample) {
+          return Math.max(maximum, sample[1], sample[3] || 0);
+        }, 0);
         var step = Math.max(8, Math.ceil(peak / (16 * 1024)) * 8);
         var ceiling = 2 * step * 1024;
         var colors = getComputedStyle($("heapMetrics"));
@@ -1622,22 +1634,28 @@
 
         [
           { index: 1, color: "--heap-free", dash: [] },
-          { index: 2, color: "--heap-block", dash: [5, 3] }
+          { index: 2, color: "--heap-block", dash: [5, 3] },
+          { index: 3, color: "--heap-ram", dash: [2, 3] }
         ].forEach(function (series) {
           context.strokeStyle = context.fillStyle = colors.getPropertyValue(series.color).trim();
           context.lineWidth = 2;
           context.setLineDash(series.dash);
           context.beginPath();
-          var lastY;
-          heapSamples.forEach(function (sample, index) {
+          var lastX, lastY;
+          heapSamples.forEach(function (sample) {
+            var value = sample[series.index];
+            if (!Number.isFinite(value)) { return; }
             var x = span > 0 ? left + (sample[0] - firstTime) / span * (right - left) : right;
-            lastY = bottom - sample[series.index] / ceiling * (bottom - top);
-            if (index === 0) { context.moveTo(x, lastY); }
-            else { context.lineTo(x, lastY); }
+            var y = bottom - value / ceiling * (bottom - top);
+            if (lastX === undefined) { context.moveTo(x, y); }
+            else { context.lineTo(x, y); }
+            lastX = x;
+            lastY = y;
           });
+          if (lastX === undefined) { return; }
           context.stroke();
           context.beginPath();
-          context.arc(right, lastY, 2.5, 0, Math.PI * 2);
+          context.arc(lastX, lastY, 2.5, 0, Math.PI * 2);
           context.fill();
         });
       }
@@ -1651,6 +1669,7 @@
           }
           heapSamples = data.samples;
           var latest = heapSamples[heapSamples.length - 1];
+          setText(ramValue, latest && Number.isFinite(latest[3]) ? formatHeapBytes(latest[3]) : "--");
           setText(heapValue, latest ? formatHeapBytes(latest[1]) : "--");
           setText(heapLargest, latest ? formatHeapBytes(latest[2]) : "--");
           setText(heapMinimum, formatHeapBytes(data.minimumFreeBytes));

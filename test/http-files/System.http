@@ -4,7 +4,7 @@
 GET {{baseUrl}}/heap
 
 ### Read recent internal heap samples in chronological order
-# Each sample contains uptime in seconds, free bytes, and largest free block in bytes.
+# Each sample contains uptime in seconds, free 8-bit heap bytes, largest 8-bit free block bytes, and free internal RAM bytes.
 GET {{baseUrl}}/heap/samples
 
 ### Read the current gyro/tilt status
