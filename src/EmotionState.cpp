@@ -110,24 +110,18 @@ const EmotionDefinition *EmotionState::getCurrentEmotionDefinition() const
 bool EmotionState::upsertEmotionDefinition(const EmotionDefinition &emotion, bool overwriteExisting)
 {
   const int nameIndex = findEmotionIndexByName(emotion.name);
-  if (nameIndex >= 0)
-  {
-    if (!overwriteExisting)
-    {
-      return false;
-    }
-    emotionDefinitions_[static_cast<size_t>(nameIndex)] = emotion;
-    return true;
-  }
-
   const int pathIndex = findEmotionIndexByPath(emotion.path);
-  if (pathIndex >= 0)
+  if (nameIndex >= 0 && pathIndex >= 0 && nameIndex != pathIndex) return false;
+
+  const int index = nameIndex >= 0 ? nameIndex : pathIndex;
+  if (index >= 0)
   {
-    if (!overwriteExisting)
-    {
-      return false;
-    }
-    emotionDefinitions_[static_cast<size_t>(pathIndex)] = emotion;
+    if (!overwriteExisting) return false;
+
+    auto &existing = emotionDefinitions_[static_cast<size_t>(index)];
+    if (currentEmotion_ == existing.path) currentEmotion_ = emotion.path;
+    if (previousEmotion_ == existing.path) previousEmotion_ = emotion.path;
+    existing = emotion;
     return true;
   }
 

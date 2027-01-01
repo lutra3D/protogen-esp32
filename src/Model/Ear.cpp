@@ -1,10 +1,10 @@
 #include "Ear.hpp"
 
-Ear::Ear() : color_(0,0,0), gradient_(), colorMode_(ColorMode::Solid) {}
+Ear::Ear() : color_(0, 0, 0), colorMode_(ColorMode::Solid) {}
 
-void Ear::setColor(uint8_t red, uint8_t green, uint8_t blue) {
-  color_.set(red, green, blue);
-  colorMode_ = ColorMode::Solid;
+void Ear::setColor(uint8_t red, uint8_t green, uint8_t blue)
+{
+  setColor(Color(red, green, blue));
 }
 
 void Ear::setColor(const Color &color)
@@ -13,29 +13,11 @@ void Ear::setColor(const Color &color)
   colorMode_ = ColorMode::Solid;
 }
 
-bool Ear::setColorFromHex(const String &hex) {
-  if (!color_.setFromHex(hex)) {
-    return false;
-  }
+bool Ear::setColorFromHex(const String &hex)
+{
+  if (!color_.setFromHex(hex)) return false;
   colorMode_ = ColorMode::Solid;
   return true;
-}
-
-const Color &Ear::getColor() const {
-  return color_;
-}
-
-String Ear::getColorHexString() const {
-  return color_.toHexString();
-}
-
-bool Ear::setGradientFromHex(const String &fromHex, const String &toHex, float angle, float midpoint)
-{
-    if (!gradient_.setFromHex(fromHex, toHex, angle, midpoint)) {
-        return false;
-    }
-    colorMode_ = ColorMode::Solid;
-    return true;
 }
 
 void Ear::setGradient(const Gradient &gradient)
@@ -44,66 +26,61 @@ void Ear::setGradient(const Gradient &gradient)
   colorMode_ = ColorMode::Gradient;
 }
 
-const Gradient &Ear::getGradient() const
+bool Ear::setGradientFromHex(const String &fromHex, const String &toHex, float angle, float midpoint)
 {
-  return gradient_;
+  Gradient gradient;
+  if (!gradient.setFromHex(fromHex, toHex, angle, midpoint)) return false;
+  setGradient(gradient);
+  return true;
 }
 
-ColorMode Ear::getColorMode() const
+void Ear::setPicture(const Picture &picture)
 {
-  return colorMode_;
+  picture_ = picture;
+  colorMode_ = ColorMode::Animation;
 }
 
+void Ear::serialize(JsonVariant json, const char *modeKey, const char *colorKey, const char *pictureKey) const
+{
+  if (json.isNull()) return;
 
-void Ear::serialize(JsonVariant json) const {
-  if (json.isNull()) {
-    return;
+  const char *mode = "solid";
+  if (colorMode_ == ColorMode::Gradient) mode = "gradient";
+  if (colorMode_ == ColorMode::Animation)
+  {
+    mode = "animation";
+    picture_.serialize(json[pictureKey].to<JsonObject>());
   }
 
-  json["mode"] = colorMode_ == ColorMode::Gradient ? "gradient" : "solid";
-  json["color"] = getColorHexString();
-
-  JsonObject gradientJson = json["gradient"].to<JsonObject>();
-  gradient_.serialize(gradientJson);
+  json[modeKey] = mode;
+  json[colorKey] = getColorHexString();
+  gradient_.serialize(json["gradient"].to<JsonObject>());
 }
 
-bool Ear::deserialize(const JsonObject &object, String &error)
+bool Ear::deserialize(JsonObjectConst json, String &error,
+                      const char *modeKey, const char *colorKey, const char *pictureKey)
 {
-  if (object["mode"].is<String>())
+  Ear ear;
+  if (json[colorKey].is<String>() && !ear.setColorFromHex(json[colorKey].as<String>()))
   {
-    const String mode = object["mode"].as<String>();
-    colorMode_ = mode == "gradient" ? ColorMode::Gradient : ColorMode::Solid;
+    error = F("Invalid ear color hex string.");
+    return false;
   }
 
-  if (object["color"].is<String>())
+  if (json["gradient"].is<JsonObjectConst>() &&
+      !ear.gradient_.deserialize(json["gradient"].as<JsonObjectConst>(), error))
   {
-    const String colorHex = object["color"].as<String>();
-    if (!color_.setFromHex(colorHex))
-    {
-      error = F("Invalid 'color' hex string.");
-      return false;
-    }
+    return false;
   }
 
-
-  if (object["gradient"].is<JsonObject>())
+  const String mode = json[modeKey].as<String>();
+  if (mode == "gradient") ear.colorMode_ = ColorMode::Gradient;
+  if (mode == "animation")
   {
-    Gradient gradient;
-    if (!gradient.deserialize(object["gradient"].as<JsonObject>(), error))
-    {
-      return false;
-    }
-    gradient_ = gradient;
+    if (!ear.picture_.deserialize(json[pictureKey].as<JsonObjectConst>(), error)) return false;
+    ear.colorMode_ = ColorMode::Animation;
   }
 
-  if (colorMode_ == ColorMode::Gradient)
-  {
-    setGradient(gradient_);
-  }
-  else
-  {
-    setColor(color_);
-  }
-
+  *this = std::move(ear);
   return true;
 }

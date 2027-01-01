@@ -2,6 +2,24 @@
 
 #include <ArduinoJson.h>
 
+namespace
+{
+bool readEmotion(JsonObjectConst object, EmotionDefinition &emotion, String &error)
+{
+  if (!emotion.deserialize(object, error)) return false;
+  if (emotion.ear.getColorMode() != ColorMode::Animation) return true;
+
+  Picture picture = emotion.ear.getPicture();
+  if (!picture.readMetadata())
+  {
+    error = F("Could not read the selected ear animation.");
+    return false;
+  }
+  emotion.ear.setPicture(picture);
+  return true;
+}
+}
+
 EmotionEndpoint::EmotionEndpoint(EmotionState &emotionState,
                                  EarController &earController,
                                  std::function<void()> onSettingsChanged)
@@ -36,6 +54,11 @@ void EmotionEndpoint::registerEndpoint(AsyncWebServer &server)
 void EmotionEndpoint::handleGet(AsyncWebServerRequest *request)
 {
   const auto *emotion = emotionState_.getCurrentEmotionDefinition();
+  if (!emotion)
+  {
+    request->send(404, "text/plain", F("No active emotion definition."));
+    return;
+  }
   sendEmotionJson(request, *emotion);
 }
 
@@ -49,7 +72,7 @@ Response EmotionEndpoint::handlePost(AsyncWebServerRequest *request, JsonDocumen
   EmotionDefinition emotion;
   String error;
 
-  if (!emotion.deserialize(doc.as<JsonObject>(), error))
+  if (!readEmotion(doc.as<JsonObjectConst>(), emotion, error))
   {
     return { error, "text/plain", 400};
   }
@@ -58,6 +81,9 @@ Response EmotionEndpoint::handlePost(AsyncWebServerRequest *request, JsonDocumen
   {
     return {F("Emotion already exists."), "text/plain", 409};
   }
+
+  if (emotionState_.getCurrentEmotion() == emotion.path)
+    earController_.applyEmotionEarGraphic(&emotion);
 
   if (onSettingsChanged_)
   {
@@ -76,7 +102,7 @@ Response EmotionEndpoint::handlePut(AsyncWebServerRequest *request, JsonDocument
   EmotionDefinition emotion;
   String error;
   
-  if (!emotion.deserialize(doc.as<JsonObject>(), error))
+  if (!readEmotion(doc.as<JsonObjectConst>(), emotion, error))
   {
     return { error, "text/plain", 400};
   }
@@ -87,14 +113,13 @@ Response EmotionEndpoint::handlePut(AsyncWebServerRequest *request, JsonDocument
     return {F("Emotion does not exist."), "text/plain", 404};
   }
 
-  emotionState_.upsertEmotionDefinition(emotion, true);
-
-  if (emotionState_.getCurrentEmotion() == emotion.path ||
-      (emotionState_.getCurrentEmotionDefinition() != nullptr &&
-       emotionState_.getCurrentEmotionDefinition()->name == emotion.name))
+  if (!emotionState_.upsertEmotionDefinition(emotion, true))
   {
-    earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+    return {F("The animation path is already assigned to another emotion."), "text/plain", 409};
   }
+
+  if (emotionState_.getCurrentEmotion() == emotion.path)
+    earController_.applyEmotionEarGraphic(&emotion);
 
   if (onSettingsChanged_)
   {
@@ -112,19 +137,30 @@ void EmotionEndpoint::handleDelete(AsyncWebServerRequest *request)
   }
 
   const String name = request->getParam("name")->value();
+  const auto *current = emotionState_.getCurrentEmotionDefinition();
+  const bool wasCurrent = current && current->name == name;
   if (!emotionState_.removeEmotionDefinitionByName(name))
   {
     request->send(404, "text/plain", F("Emotion not found."));
     return;
   }
 
+  if (wasCurrent)
+    earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
+  if (onSettingsChanged_) onSettingsChanged_();
+
   request->send(200, "text/plain", F("Emotion removed."));
 }
 
 void EmotionEndpoint::handleSetCurrentEmotion(AsyncWebServerRequest *request)
 {
+  if (!request->hasParam("name", true))
+  {
+    request->send(400, "text/plain", F("Parameter 'name' is required."));
+    return;
+  }
   emotionState_.setCurrentEmotion(request->getParam("name", true)->value());
-  earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+  earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
   if (onSettingsChanged_)
   {
     onSettingsChanged_();

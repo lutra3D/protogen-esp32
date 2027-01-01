@@ -9,7 +9,7 @@ BLEController::CharacteristicCallbacks::CharacteristicCallbacks(EmotionState &em
 void BLEController::CharacteristicCallbacks::setEmotionAndApplyEars(const String &emotionPath)
 {
     emotionState_.setCurrentEmotion(emotionPath);
-    earController_.applyEmotionEarColor(emotionState_.getCurrentEmotionDefinition());
+    earController_.applyEmotionEarGraphic(emotionState_.getCurrentEmotionDefinition());
 }
 
 void BLEController::CharacteristicCallbacks::onWrite(NimBLECharacteristic *pCharacteristic, NimBLEConnInfo &connInfo)

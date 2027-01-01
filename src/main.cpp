@@ -32,7 +32,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 EmotionState emotionState;
 FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
-TiltController tiltController(emotionState, PIN_SDA, PIN_SCL);
+TiltController tiltController(emotionState, earController, PIN_SDA, PIN_SCL);
 SystemPowerController systemPowerController(PIN_SDA, PIN_SCL);
 FileManager fileManager;
 SettingsStorage settingsStorage(emotionState, fanController, ledBrightnessController, earController);

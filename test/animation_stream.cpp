@@ -1,5 +1,5 @@
 // g++ -std=c++11 test/animation_stream.cpp -o /tmp/stream && /tmp/stream data/anims/*.anim
-#include "../src/FaceDisplay/AnimationStream.hpp"
+#include "../src/Graphics/AnimationStream.hpp"
 #include <cassert>
 #include <fstream>
 #include <vector>

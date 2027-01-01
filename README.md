@@ -10,7 +10,7 @@ Project is firmware for **ESP32-based Protogens**. It is intended to be modular 
 The built-in web interface (served from `data/`) gives a quick control surface for:
 
 - 🎭 switching the active emotion/animation,
-- 🎨 configuring complex emotions that combine face-display animation with ear LED color/gradient profiles,
+- 🎨 configuring emotions that combine a face animation with an ear color, gradient, or animation,
 - 💡 adjusting ear LED brightness,
 - 🌬️ controlling fan speed,
 - 📊 viewing basic device status and diagnostics,
@@ -124,9 +124,13 @@ Ready-to-run API samples are in `test/http-files/*.http`.
 
 ## Animations
 
-Choose a GIF in File Manager. The browser uses the bundled [omggif 1.0.10](https://github.com/deanm/omggif) decoder offline and uploads a composited `.anim` file to `/anims/`. Use the dimensions of your combined panels. Frames are drawn from the top left without scaling, with transparent pixels mapped to black. Detailed images can take more flash space than the original GIF.
+Choose a GIF in File Manager. The browser converts it to a composited `.anim` file and uploads it to `/anims/`. Transparent pixels map to black. Detailed images can take more flash space than the original GIF. [Bundled omggif decoder](https://github.com/deanm/omggif)
+
+In the emotion editor, choose the face animation under **Main display**. Under **Ear panels**, select **Animation** and choose an uploaded file. The firmware streams both animations from LittleFS. The face draws at the original size from the top left. Each ear panel samples the full image across its LED layout, and panels in a chain display the same frame.
 
 To regenerate the bundled files, run `node tools/convert.cjs animations/*.gif` from the repository root. Direct API clients should send converted `.anim` files to `/file`. The firmware validates the temporary file before replacing an animation.
+
+For `POST /emotion` or `PUT /emotion`, set `earColorMode` to `"animation"` and pass the file as `"earPicture": {"path": "/anims/happy.anim"}`. Keep the main display animation in the top-level `path` field. The device saves the picture's `width`, `height`, and `backupColor` with the emotion. The backup color is the average of the lit pixels in the first frame. The editor uses it for the emotion card header, and the ears use it if the file cannot be played.
 
 ## 🗺️ Project layout
 

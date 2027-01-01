@@ -132,7 +132,7 @@ void Gradient::serialize(JsonVariant gradientJson) const
   gradientJson["midpoint"] = midpoint;
 }
 
-bool Gradient::deserialize(const JsonObject &obj, String &error)
+bool Gradient::deserialize(JsonObjectConst obj, String &error)
 {
   if (!obj["from"].is<String>() || !obj["to"].is<String>())
   {

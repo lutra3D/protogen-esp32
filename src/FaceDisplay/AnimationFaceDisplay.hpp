@@ -1,9 +1,8 @@
 #pragma once
 
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <Graphics/Color.hpp>
-#include "AnimationStream.hpp"
+#include <Graphics/AnimationPlayer.hpp>
 
 class AnimationFaceDisplay
 {
@@ -19,9 +18,5 @@ protected:
   virtual void beforeFrameRendered() {}
 
 private:
-  File file_;
-  AnimationStream stream_;
-  String path_;
-  uint32_t started_ = 0;
-  uint32_t delayMs_ = 0;
+  AnimationPlayer player_;
 };
