@@ -81,6 +81,28 @@ test("continues reading when the browser replaces a finished or errored stream",
   await serial.close();
 });
 
+test("stops retrying when Web Serial keeps returning empty ended streams", async () => {
+  const port = new TestPort(() => {});
+  const open = port.open.bind(port);
+  port.open = async options => {
+    await open(options);
+    let readable = port.readable;
+    Object.defineProperty(port, "readable", {
+      get: () => readable && new ReadableStream({ start: source => source.close() }),
+      set: stream => { readable = stream; }
+    });
+  };
+  const events = [];
+  await assert.rejects(ScreenSerial.connect(port, undefined, message => events.push(message)), {
+    name: "NetworkError",
+    message: /receive stream keeps closing/
+  });
+  assert.equal(events.filter(message => message === "RX stream ended").length, 7);
+  assert.ok(events.includes("Bytes received during handshake: 0"));
+  assert.equal(port.opens, 1);
+  assert.equal(port.closes, 1);
+});
+
 test("reports a stopped stream after the board is unplugged", async () => {
   const port = new TestPort((port, sequence) => port.reply(sequence, "INFO 128 32"));
   let reportDisconnect;

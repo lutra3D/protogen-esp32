@@ -3,6 +3,7 @@ const baudRate = 460800;
 const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
 const commandNames = ["", "INFO", "RAW FRAME", "RLE FRAME", "STOP"];
 const frameInterval = 1000 / 15;
+const receiveRetryDelays = [0, 50, 100, 200, 400, 800];
 
 function portClosed() {
   return new DOMException("The USB serial port closed. Reconnect the board and select its serial port again.", "NetworkError");
@@ -110,11 +111,13 @@ export class ScreenSerial {
   async readReplies() {
     let previous;
     let readError;
+    let emptyStreams = 0;
     // Web Serial can supply a replacement stream after a framing error or break.
     while (!this.closing) {
       const readable = this.port.readable;
       if (!readable || readable === previous) throw readError ?? portClosed();
       previous = readable;
+      const receivedBefore = this.receivedBytes;
       const reader = readable.getReader();
       this.reader = reader;
       try {
@@ -127,6 +130,21 @@ export class ScreenSerial {
         this.reader = null;
         reader.releaseLock();
       }
+
+      if (this.closing) return;
+      if (this.receivedBytes !== receivedBefore) {
+        emptyStreams = 0;
+        continue;
+      }
+
+      // A broken browser or driver can hand back another already-ended stream.
+      const delay = receiveRetryDelays[emptyStreams++];
+      if (delay === undefined) {
+        throw new DOMException(
+          "The USB receive stream keeps closing without delivering data. Update Chrome or Edge and check the USB serial driver.",
+          "NetworkError");
+      }
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     }
   }
 

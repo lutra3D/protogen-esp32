@@ -140,7 +140,7 @@ The browser preserves aspect ratio, sends 8-bit RGB frames at the configured pan
 
 To diagnose a handshake timeout, open **USB communication log** and enable **Record USB traffic** before clicking **Connect USB**. The log shows the port settings, the exact transmitted and received bytes in hexadecimal and ASCII, and any timeouts. Use **Copy log** to share the result. For a connection-only trace, stop recording before sharing a screen.
 
-If the USB port closes as soon as you connect, close the uploader and any serial monitor, then reconnect the board. On Linux, older Chromium versions can misread a serial port left with `VMIN=0` after flashing. Update the browser or run `stty -F /dev/ttyUSB0 min 1 time 0` before connecting, substituting the board's actual serial device path.
+If the log shows repeated **RX stream ended** entries and zero bytes received, close the uploader and any serial monitor. Older Chromium versions on Linux can misread an idle port after a tool such as pySerial leaves it configured with `VMIN=0`. Update Chrome or Edge, or run `stty -F /dev/ttyUSB0 min 1 time 0` before clicking **Connect USB**, substituting the board's actual serial device path. [Chromium serial fix](https://chromium-review.googlesource.com/c/chromium/src/+/8425442)
 
 Some USB serial drivers can reset the board when opening the port. The dashboard keeps the port open while it waits for the board to answer. If the board repeatedly resets on Linux, close the serial connection and run `stty -F /dev/ttyUSB0 -hupcl`, substituting the board's serial device path. [Espressif auto-reset documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html#automatic-bootloader)
 
