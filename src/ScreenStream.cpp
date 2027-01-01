@@ -22,7 +22,8 @@ ScreenStream::ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display
 void ScreenStream::begin()
 {
   const size_t pixels = size_t(display_.width()) * display_.height();
-  capacity_ = ScreenPacket::encodedCapacity(pixels + ScreenPacket::headerSize + ScreenPacket::checksumSize);
+  capacity_ = ScreenPacket::encodedCapacity(
+      ScreenPacket::packedFrameSize(pixels) + ScreenPacket::headerSize + ScreenPacket::checksumSize);
   packet_.reset(new (std::nothrow) uint8_t[capacity_]);
   // The UART can receive the next packet while packet_ is used for rendering.
   if (packet_) serial_.setRxBufferSize(capacity_ + 128);
@@ -64,6 +65,12 @@ void ScreenStream::handlePacket()
   const uint8_t command = packet[3];
   const unsigned sequence = packet[4];
   const size_t payloadSize = size - ScreenPacket::headerSize - ScreenPacket::checksumSize;
+
+  if (packet[2] != ScreenPacket::version)
+  {
+    if (command == ScreenPacket::Info && payloadSize == 0) sendReply(sequence, "ERROR");
+    return;
+  }
 
   if (command == ScreenPacket::Info && payloadSize == 0 && display_.displayReady())
   {

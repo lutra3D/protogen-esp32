@@ -6,7 +6,7 @@
 
 namespace ScreenPacket
 {
-constexpr uint8_t version = 1;
+constexpr uint8_t version = 2;
 enum Command : uint8_t { Info = 1, RawFrame, RleFrame, Stop };
 constexpr size_t headerSize = 5; // "PS", version, command, sequence
 constexpr size_t checksumSize = 2;
@@ -14,6 +14,11 @@ constexpr size_t checksumSize = 2;
 inline size_t encodedCapacity(size_t decodedSize)
 {
   return decodedSize + decodedSize / 254 + 1;
+}
+
+inline size_t packedFrameSize(size_t pixels)
+{
+  return pixels + (pixels + 1) / 2;
 }
 
 // Decode COBS in place. Zero bytes delimit packets on the wire.
@@ -49,7 +54,7 @@ inline uint16_t checksum(const uint8_t *packet, size_t size)
 inline bool valid(const uint8_t *packet, size_t size)
 {
   if (size < headerSize + checksumSize ||
-      packet[0] != 'P' || packet[1] != 'S' || packet[2] != version) return false;
+      packet[0] != 'P' || packet[1] != 'S') return false;
 
   const size_t end = size - checksumSize;
   const uint16_t received = packet[end] | (packet[end + 1] << 8);
@@ -58,16 +63,48 @@ inline bool valid(const uint8_t *packet, size_t size)
 
 inline bool validFrame(uint8_t command, const uint8_t *payload, size_t size, size_t pixels)
 {
-  if (command == RawFrame) return size == pixels;
-  if (command != RleFrame || size % 2 || size > pixels) return false;
+  const size_t packedSize = packedFrameSize(pixels);
+  if (command == RawFrame)
+    return size == packedSize && (!(pixels & 1) || !(payload[size - 1] & 15));
+  if (command != RleFrame || size % 3 || size > packedSize) return false;
 
   size_t remaining = pixels;
-  for (size_t i = 0; i < size; i += 2)
+  for (size_t i = 0; i < size; i += 3)
   {
     const uint8_t count = payload[i];
-    if (!count || count > remaining) return false;
+    if (!count || count > remaining || (payload[i + 2] & 15)) return false;
     remaining -= count;
   }
   return remaining == 0;
+}
+
+inline uint16_t firstColor(const uint8_t *payload)
+{
+  return (uint16_t(payload[0]) << 4) | (payload[1] >> 4);
+}
+
+// Each pair of RGB444 pixels occupies three bytes with nibbles RGBRGB.
+// RLE records contain a count followed by a single color with a zero pad nibble.
+template <typename DrawRun>
+void decodeFrame(const uint8_t *payload, size_t pixels, bool runLengthEncoded, DrawRun draw)
+{
+  if (runLengthEncoded)
+  {
+    while (pixels)
+    {
+      const uint8_t count = *payload++;
+      draw(firstColor(payload), count);
+      payload += 2;
+      pixels -= count;
+    }
+    return;
+  }
+
+  for (; pixels >= 2; pixels -= 2, payload += 3)
+  {
+    draw(firstColor(payload), 1);
+    draw((uint16_t(payload[1] & 15) << 8) | payload[2], 1);
+  }
+  if (pixels) draw(firstColor(payload), 1);
 }
 }

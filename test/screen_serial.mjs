@@ -1,7 +1,7 @@
 // node --test test/screen_serial.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScreenSerial } from "../tools/screen-sharing/web/screen-serial.js";
+import { commands, encodeFrame, ScreenSerial } from "../tools/screen-sharing/web/screen-serial.js";
 
 class TestPort {
   opens = 0;
@@ -35,8 +35,8 @@ class TestPort {
     else previous?.close();
   }
 
-  reply(sequence, reply) {
-    const line = "\nPROTO-SCREEN 1 " + sequence + " " + reply + "\n";
+  reply(sequence, reply, version = 2) {
+    const line = "\nPROTO-SCREEN " + version + " " + sequence + " " + reply + "\n";
     this.source.enqueue(new TextEncoder().encode(line + " ".repeat(64)));
   }
 
@@ -134,7 +134,7 @@ test("traces the exact bytes written and received during the handshake", async (
   const sent = [];
   const received = [
     new Uint8Array([0, 0xff, 10]),
-    new TextEncoder().encode("PROTO-SCREEN 1 0 INFO 32 16\n")
+    new TextEncoder().encode("PROTO-SCREEN 2 0 INFO 32 16\n")
   ];
   const port = new TestPort((port, sequence, bytes) => {
     sent.push(bytes);
@@ -146,6 +146,29 @@ test("traces the exact bytes written and received during the handshake", async (
 
   assert.deepEqual(events.filter(event => event.message.startsWith("TX")).map(event => event.bytes), sent);
   assert.deepEqual(events.filter(event => event.message === "RX").map(event => event.bytes), received);
-  assert.ok(events.some(event => event.message === "Reply matched: PROTO-SCREEN 1 0 INFO 32 16"));
+  assert.ok(events.some(event => event.message === "Reply matched: PROTO-SCREEN 2 0 INFO 32 16"));
   assert.ok(events.some(event => event.message === "Serial port closed"));
+});
+
+test("rejects a reply for the previous protocol version", async () => {
+  const port = new TestPort((port, sequence) => port.reply(sequence, "INFO 128 32", 1));
+  await assert.rejects(ScreenSerial.connect(port), /different USB protocol versions/);
+  assert.equal(port.closes, 1);
+});
+
+test("packs two RGB444 pixels into three bytes and pads an odd last pixel", () => {
+  const rgba = new Uint8Array([0x1f, 0x2d, 0x3c, 255, 0xaa, 0xbb, 0xcc, 255, 0xd4, 0xee, 0xf5, 255]);
+  assert.deepEqual(encodeFrame(rgba), {
+    command: commands.raw,
+    bytes: Uint8Array.of(0x12, 0x3a, 0xbc, 0xde, 0xf0)
+  });
+});
+
+test("RGB444 run lengths preserve adjacent shades and split runs at 255 pixels", () => {
+  const rgba = new Uint8Array(263 * 4);
+  for (let i = 0; i < 263; i++) rgba.set([i < 260 ? 0xa0 : 0xb0, 0x20, 0xc0, 255], i * 4);
+  assert.deepEqual(encodeFrame(rgba), {
+    command: commands.rle,
+    bytes: Uint8Array.of(255, 0xa2, 0xc0, 5, 0xa2, 0xc0, 3, 0xb2, 0xc0)
+  });
 });

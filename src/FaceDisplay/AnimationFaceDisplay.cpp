@@ -1,4 +1,5 @@
 #include "AnimationFaceDisplay.hpp"
+#include "ScreenPacket.hpp"
 
 void AnimationFaceDisplay::playEmotion(const String &path)
 {
@@ -25,22 +26,20 @@ void AnimationFaceDisplay::playEmotion(const String &path)
 void AnimationFaceDisplay::showScreenFrame(const uint8_t *pixels, bool runLengthEncoded)
 {
   beforeFrameRendered();
-  unsigned remaining = 0;
-  Color color;
-  for (uint16_t y = 0; y < height_; ++y)
-  {
-    for (uint16_t x = 0; x < width_; ++x)
-    {
-      if (!remaining)
-      {
-        remaining = runLengthEncoded ? *pixels++ : 1;
-        const uint8_t rgb = *pixels++;
-        color.set((rgb >> 5) * 255 / 7, ((rgb >> 2) & 7) * 255 / 7, (rgb & 3) * 255 / 3);
-      }
-      drawPixel(x, y, color);
-      --remaining;
-    }
-  }
+  int x = 0, y = 0;
+  ScreenPacket::decodeFrame(pixels, size_t(width_) * height_, runLengthEncoded,
+      [&](uint16_t rgb, uint8_t count) {
+        const Color color((rgb >> 8) * 17, ((rgb >> 4) & 15) * 17, (rgb & 15) * 17);
+        while (count--)
+        {
+          drawPixel(x, y, color);
+          if (++x == width_)
+          {
+            x = 0;
+            ++y;
+          }
+        }
+      });
   afterFrameRendered();
 }
 

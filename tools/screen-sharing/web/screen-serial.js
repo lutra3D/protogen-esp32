@@ -1,4 +1,4 @@
-const protocolVersion = 1;
+const protocolVersion = 2;
 const baudRate = 460800;
 export const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
 const commandNames = ["", "INFO", "RAW FRAME", "RLE FRAME", "STOP"];
@@ -39,23 +39,35 @@ export function makePacket(command, sequence, payload) {
   return wire.subarray(0, writeAt + 1);
 }
 
-export function encodeFrame(rgba) {
-  const raw = new Uint8Array(rgba.length / 4);
-  for (let i = 0, j = 0; i < raw.length; i++, j += 4) {
-    raw[i] = (rgba[j] & 0xe0) | ((rgba[j + 1] & 0xe0) >> 3) | (rgba[j + 2] >> 6);
+function packRgb444(colors, bytes) {
+  for (let i = 0, offset = 0; i < colors.length; i += 2, offset += 3) {
+    const first = colors[i];
+    const second = colors[i + 1] ?? 0;
+    bytes[offset] = first >> 4;
+    bytes[offset + 1] = ((first & 15) << 4) | (second >> 8);
+    if (i + 1 < colors.length) bytes[offset + 2] = second & 255;
   }
-  const runs = new Uint8Array(raw.length);
+  return { command: commands.raw, bytes };
+}
+
+export function encodeFrame(rgba) {
+  const colors = new Uint16Array(rgba.length / 4);
+  for (let i = 0, j = 0; i < colors.length; i++, j += 4) {
+    colors[i] = ((rgba[j] & 0xf0) << 4) | (rgba[j + 1] & 0xf0) | (rgba[j + 2] >> 4);
+  }
+  const bytes = new Uint8Array(Math.ceil(colors.length * 1.5));
   let length = 0;
-  for (let i = 0; i < raw.length;) {
-    const color = raw[i];
+  for (let i = 0; i < colors.length;) {
+    const color = colors[i];
     let count = 1;
-    while (count < 255 && raw[i + count] === color) count++;
-    if (length + 2 >= raw.length) return { command: commands.raw, bytes: raw };
-    runs[length++] = count;
-    runs[length++] = color;
+    while (count < 255 && colors[i + count] === color) count++;
+    if (length + 3 >= bytes.length) return packRgb444(colors, bytes);
+    bytes[length++] = count;
+    bytes[length++] = color >> 4;
+    bytes[length++] = (color & 15) << 4;
     i += count;
   }
-  return { command: commands.rle, bytes: runs.subarray(0, length) };
+  return { command: commands.rle, bytes: bytes.subarray(0, length) };
 }
 
 export class ScreenSerial {
@@ -235,7 +247,7 @@ export class ScreenSerial {
         if (error.name !== "TimeoutError" || this.readError) throw error;
       }
     }
-    throw new Error("No response from the board. Select its USB serial port and check that screen-streaming firmware is installed.");
+    throw new Error("No response from the board. Select its USB serial port and check that RGB444 screen-streaming firmware is installed.");
   }
 
   async close() {
