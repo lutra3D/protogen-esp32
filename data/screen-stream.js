@@ -59,26 +59,20 @@ export function encodeFrame(rgba) {
 
 export class ScreenSerial {
   static async connect(port, onDisconnect) {
-    for (let attempt = 0; ; attempt++) {
-      let opened = false;
-      let serial;
-      try {
-        await port.open({ baudRate, bufferSize: 65536 });
-        opened = true;
-        // Leave the ESP32 auto-reset and bootloader signals deasserted.
-        // Some serial adapters do not expose these signals.
-        await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
-        serial = new ScreenSerial(port);
-        const displaySize = await serial.getDisplaySize();
-        if (serial.readError) throw serial.readError;
-        serial.onDisconnect = onDisconnect;
-        return { serial, ...displaySize };
-      } catch (error) {
-        if (serial) await serial.close().catch(() => {});
-        else if (opened) await port.close().catch(() => {});
-        if (error.name !== "NetworkError" || (!opened && attempt === 0) || attempt === 2) throw error;
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
+    // DTR and RTS can drive the ESP32 auto-reset circuit. Let the OS manage them
+    // and retry the handshake on this open port if the board is still booting.
+    await port.open({ baudRate, bufferSize: 65536, flowControl: "none" });
+    let serial;
+    try {
+      serial = new ScreenSerial(port);
+      const displaySize = await serial.getDisplaySize();
+      if (serial.readError) throw serial.readError;
+      serial.onDisconnect = onDisconnect;
+      return { serial, ...displaySize };
+    } catch (error) {
+      if (serial) await serial.close().catch(() => {});
+      else await port.close().catch(() => {});
+      throw error;
     }
   }
 

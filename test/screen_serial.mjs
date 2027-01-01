@@ -13,8 +13,9 @@ class TestPort {
     this.onWrite = onWrite;
   }
 
-  async open({ baudRate }) {
+  async open({ baudRate, flowControl }) {
     assert.equal(baudRate, 460800);
+    assert.equal(flowControl, "none");
     this.opens++;
     this.writes = 0;
     this.replaceReadable();
@@ -46,24 +47,24 @@ class TestPort {
   }
 }
 
-test("reopens the selected port if its read stream ends at startup", async () => {
+test("waits for the board on one open port without changing reset signals", async () => {
   const port = new TestPort((port, sequence) => {
-    if (port.opens === 1) port.source.close();
-    else port.reply(sequence, "INFO 128 32");
+    if (sequence === 1) port.reply(sequence, "INFO 128 32");
   });
   const { serial, width, height } = await ScreenSerial.connect(port, () => assert.fail("unexpected disconnect"));
   assert.deepEqual([width, height], [128, 32]);
-  assert.equal(port.opens, 2);
-  assert.equal(port.closes, 1);
-  assert.deepEqual(port.signals, Array(2).fill({ dataTerminalReady: false, requestToSend: false }));
+  assert.equal(port.opens, 1);
+  assert.equal(port.closes, 0);
+  assert.equal(port.writes, 2);
+  assert.deepEqual(port.signals, []);
   await serial.close();
 });
 
-test("releases the port if every startup attempt ends", async () => {
+test("releases the port if the connection ends during startup", async () => {
   const port = new TestPort(port => port.source.close());
   await assert.rejects(ScreenSerial.connect(port), { name: "NetworkError", message: /USB serial port closed/ });
-  assert.equal(port.opens, 3);
-  assert.equal(port.closes, 3);
+  assert.equal(port.opens, 1);
+  assert.equal(port.closes, 1);
 });
 
 test("continues reading when the browser replaces a finished or errored stream", async () => {
@@ -73,8 +74,6 @@ test("continues reading when the browser replaces a finished or errored stream",
     port.replaceReadable(new DOMException("Framing error", "FramingError"));
     port.reply(sequence, "INFO 32 16");
   });
-  // Some adapters do not support modem control signals.
-  port.setSignals = async () => { throw new DOMException("Unsupported", "NetworkError"); };
   const { serial, width, height } = await ScreenSerial.connect(port, () => assert.fail("unexpected disconnect"));
   assert.deepEqual([width, height], [32, 16]);
   assert.equal(port.opens, 1);

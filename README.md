@@ -140,6 +140,8 @@ The browser preserves aspect ratio, sends 8-bit RGB frames at the configured pan
 
 If the USB port closes as soon as you connect, close the uploader and any serial monitor, then reconnect the board. On Linux, older Chromium versions can misread a serial port left with `VMIN=0` after flashing. Update the browser or run `stty -F /dev/ttyUSB0 min 1 time 0` before connecting, substituting the board's actual serial device path.
 
+Some USB serial drivers can reset the board when opening the port. The dashboard keeps the port open while it waits for the board to answer. If the board repeatedly resets on Linux, close the serial connection and run `stty -F /dev/ttyUSB0 -hupcl`, substituting the board's serial device path. [Espressif auto-reset documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html#automatic-bootloader)
+
 ## Animations
 
 Choose a GIF in File Manager. The browser converts it to a composited `.anim` file and uploads it to `/anims/`. Transparent pixels map to black. Detailed images can take more flash space than the original GIF. [Bundled omggif decoder](https://github.com/deanm/omggif)
