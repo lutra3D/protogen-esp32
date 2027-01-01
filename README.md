@@ -143,7 +143,7 @@ Flash the screen-streaming firmware, connect the ESP32 to the computer with a US
    - **Define custom cutout** lets you drag on the source preview or enter the area as percentages. Enable **Lock to 128 × 32 (4:1)** to constrain the selection.
 4. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
 
-The app preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud.
+The app preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud. The ESP32 acknowledges each validated frame so the next one can arrive in the UART buffer while the current frame renders.
 
 To diagnose a handshake timeout, open **USB communication log** and enable **Record USB traffic** before clicking **Connect USB**. The log shows the port settings, the exact transmitted and received bytes in hexadecimal and ASCII, and any timeouts. Use **Copy log** to share the result. For a connection-only trace, stop recording before sharing a screen.
 

@@ -24,7 +24,7 @@ void ScreenStream::begin()
   const size_t pixels = size_t(display_.width()) * display_.height();
   capacity_ = ScreenPacket::encodedCapacity(pixels + ScreenPacket::headerSize + ScreenPacket::checksumSize);
   packet_.reset(new (std::nothrow) uint8_t[capacity_]);
-  // Buffer a complete packet while the main loop updates the other displays.
+  // The UART can receive the next packet while packet_ is used for rendering.
   if (packet_) serial_.setRxBufferSize(capacity_ + 128);
   serial_.begin(baudRate);
   if (!packet_) serial_.println(F("[E] Could not allocate the USB screen buffer"));
@@ -76,22 +76,24 @@ void ScreenStream::handlePacket()
   if (command == ScreenPacket::Stop && payloadSize == 0)
   {
     stop();
-  }
-  else
-  {
-    const uint8_t *payload = packet + ScreenPacket::headerSize;
-    const size_t pixels = size_t(display_.width()) * display_.height();
-    if (!display_.displayReady() || !ScreenPacket::validFrame(command, payload, payloadSize, pixels))
-    {
-      sendReply(sequence, "ERROR");
-      return;
-    }
-    display_.showScreenFrame(payload, command == ScreenPacket::RleFrame);
-    lastFrameAt_ = millis();
-    active_ = true;
+    sendReply(sequence, "OK");
+    return;
   }
 
+  const uint8_t *payload = packet + ScreenPacket::headerSize;
+  const size_t pixels = size_t(display_.width()) * display_.height();
+  if (!display_.displayReady() || !ScreenPacket::validFrame(command, payload, payloadSize, pixels))
+  {
+    sendReply(sequence, "ERROR");
+    return;
+  }
+
+  // Acknowledge the validated packet so the host can send one more frame
+  // into the UART receive buffer while this frame is drawn from packet_.
   sendReply(sequence, "OK");
+  display_.showScreenFrame(payload, command == ScreenPacket::RleFrame);
+  lastFrameAt_ = millis();
+  active_ = true;
 }
 
 void ScreenStream::sendReply(unsigned sequence, const char *result)
