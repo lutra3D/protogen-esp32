@@ -16,6 +16,7 @@ public:
 
 private:
   void handlePacket();
+  void sendReply(unsigned sequence, const char *result);
   void stop();
 
   HardwareSerial &serial_;

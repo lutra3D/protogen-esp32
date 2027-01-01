@@ -1,5 +1,7 @@
 #include "ScreenStream.hpp"
 
+#include <cstdio>
+#include <cstring>
 #include <new>
 #include "FaceDisplay/AnimationFaceDisplay.hpp"
 #include "ScreenPacket.hpp"
@@ -8,6 +10,8 @@ namespace
 {
 constexpr unsigned long baudRate = 460800;
 constexpr uint32_t frameTimeoutMs = 2500;
+constexpr size_t replyLineCapacity = 48;
+constexpr size_t usbPacketSize = 64;
 }
 
 ScreenStream::ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display)
@@ -63,8 +67,9 @@ void ScreenStream::handlePacket()
 
   if (command == ScreenPacket::Info && payloadSize == 0 && display_.displayReady())
   {
-    serial_.printf("\nPROTO-SCREEN %u %u INFO %u %u\n", unsigned(ScreenPacket::version),
-                   sequence, unsigned(display_.width()), unsigned(display_.height()));
+    char info[sizeof("INFO 65535 65535")];
+    std::snprintf(info, sizeof(info), "INFO %u %u", unsigned(display_.width()), unsigned(display_.height()));
+    sendReply(sequence, info);
     return;
   }
 
@@ -78,7 +83,7 @@ void ScreenStream::handlePacket()
     const size_t pixels = size_t(display_.width()) * display_.height();
     if (!display_.displayReady() || !ScreenPacket::validFrame(command, payload, payloadSize, pixels))
     {
-      serial_.printf("\nPROTO-SCREEN %u %u ERROR\n", unsigned(ScreenPacket::version), sequence);
+      sendReply(sequence, "ERROR");
       return;
     }
     display_.showScreenFrame(payload, command == ScreenPacket::RleFrame);
@@ -86,7 +91,20 @@ void ScreenStream::handlePacket()
     active_ = true;
   }
 
-  serial_.printf("\nPROTO-SCREEN %u %u OK\n", unsigned(ScreenPacket::version), sequence);
+  sendReply(sequence, "OK");
+}
+
+void ScreenStream::sendReply(unsigned sequence, const char *result)
+{
+  uint8_t reply[replyLineCapacity + usbPacketSize];
+  const int length = std::snprintf(reinterpret_cast<char *>(reply), replyLineCapacity,
+      "\nPROTO-SCREEN %u %u %s\n", unsigned(ScreenPacket::version), sequence, result);
+  if (length < 0 || size_t(length) >= replyLineCapacity) return;
+
+  // Some CH34x bridges buffer UART data until a USB packet fills. Pad past
+  // the final newline so the browser receives the whole line at any alignment.
+  std::memset(reply + length, ' ', usbPacketSize);
+  serial_.write(reply, length + usbPacketSize);
 }
 
 void ScreenStream::stop()

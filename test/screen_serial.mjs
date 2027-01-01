@@ -36,7 +36,8 @@ class TestPort {
   }
 
   reply(sequence, reply) {
-    this.source.enqueue(new TextEncoder().encode("\nPROTO-SCREEN 1 " + sequence + " " + reply + "\n"));
+    const line = "\nPROTO-SCREEN 1 " + sequence + " " + reply + "\n";
+    this.source.enqueue(new TextEncoder().encode(line + " ".repeat(64)));
   }
 
   async close() {
