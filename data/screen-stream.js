@@ -3,6 +3,10 @@ const baudRate = 460800;
 const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
 const frameInterval = 1000 / 15;
 
+function portClosed() {
+  return new DOMException("The USB serial port closed. Reconnect the board and select its serial port again.", "NetworkError");
+}
+
 export function makePacket(command, sequence, payload) {
   const data = new Uint8Array(7 + payload.length);
   data.set([80, 83, protocolVersion, command, sequence]);
@@ -53,27 +57,75 @@ export function encodeFrame(rgba) {
   return { command: commands.rle, bytes: runs.subarray(0, length) };
 }
 
-class ScreenSerial {
-  constructor(port, onDisconnect) {
+export class ScreenSerial {
+  static async connect(port, onDisconnect) {
+    for (let attempt = 0; ; attempt++) {
+      let opened = false;
+      let serial;
+      try {
+        await port.open({ baudRate, bufferSize: 65536 });
+        opened = true;
+        // Leave the ESP32 auto-reset and bootloader signals deasserted.
+        // Some serial adapters do not expose these signals.
+        await port.setSignals({ dataTerminalReady: false, requestToSend: false }).catch(() => {});
+        serial = new ScreenSerial(port);
+        const displaySize = await serial.getDisplaySize();
+        if (serial.readError) throw serial.readError;
+        serial.onDisconnect = onDisconnect;
+        return { serial, ...displaySize };
+      } catch (error) {
+        if (serial) await serial.close().catch(() => {});
+        else if (opened) await port.close().catch(() => {});
+        if (error.name !== "NetworkError" || (!opened && attempt === 0) || attempt === 2) throw error;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+    }
+  }
+
+  constructor(port) {
     this.port = port;
-    this.reader = port.readable.getReader();
-    this.writer = port.writable.getWriter();
+    const writable = port.writable;
+    if (!writable) throw portClosed();
+    this.writer = writable.getWriter();
+    this.reader = null;
     this.sequence = 0;
     this.pending = null;
     this.closing = false;
     this.reading = this.readReplies().catch(error => {
       this.readError = error;
       this.pending?.reject(error);
-      if (!this.closing) onDisconnect(error);
-    }).finally(() => this.reader.releaseLock());
+      if (!this.closing) this.onDisconnect?.(this, error);
+    });
   }
 
   async readReplies() {
+    let previous;
+    let readError;
+    // Web Serial can supply a replacement stream after a framing error or break.
+    while (!this.closing) {
+      const readable = this.port.readable;
+      if (!readable || readable === previous) throw readError ?? portClosed();
+      previous = readable;
+      const reader = readable.getReader();
+      this.reader = reader;
+      try {
+        await this.readStream(reader);
+        readError = undefined;
+      } catch (error) {
+        readError = error;
+      } finally {
+        this.reader = null;
+        reader.releaseLock();
+      }
+    }
+  }
+
+  async readStream(reader) {
     const decoder = new TextDecoder();
     let line = "";
     while (!this.closing) {
-      const { value, done } = await this.reader.read();
-      if (done) throw new Error("USB connection ended.");
+      const { value, done } = await reader.read();
+      if (done) return;
       const parts = decoder.decode(value, { stream: true }).split("\n");
       for (let i = 0; i < parts.length - 1; i++) {
         this.handleReply(line + parts[i]);
@@ -100,6 +152,7 @@ class ScreenSerial {
 
   async request(command, payload = new Uint8Array(0), timeout = 1500) {
     if (this.readError) throw this.readError;
+    if (this.closing) throw portClosed();
     const sequence = this.sequence++ & 255;
     const packet = makePacket(command, sequence, payload);
     let timer;
@@ -113,6 +166,15 @@ class ScreenSerial {
     } finally {
       clearTimeout(timer);
       this.pending = null;
+    }
+  }
+
+  async sendFrame(command, payload) {
+    try {
+      await this.request(command, payload);
+    } catch (error) {
+      if (error.name !== "TimeoutError" || this.closing) throw error;
+      await this.request(command, payload);
     }
   }
 
@@ -131,7 +193,7 @@ class ScreenSerial {
   async close() {
     this.closing = true;
     this.pending?.reject(new Error("USB connection closed."));
-    await Promise.allSettled([this.reader.cancel(), this.writer.abort(), this.reading]);
+    await Promise.allSettled([this.reader?.cancel(), this.writer.abort(), this.reading]);
     this.writer.releaseLock();
     await this.port.close();
   }
@@ -167,6 +229,7 @@ function setupScreenStream() {
   let connection = null;
   let capture = null;
   let busy = false;
+  let closingConnection = false;
   let streaming = false;
   let timer;
   let inFlight;
@@ -175,7 +238,7 @@ function setupScreenStream() {
   const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
   function refreshControls() {
-    connect.disabled = Boolean(connection) || busy;
+    connect.disabled = Boolean(connection) || busy || closingConnection;
     disconnect.disabled = !connection || busy;
     choose.disabled = !connection || Boolean(capture) || busy;
     start.disabled = !capture || streaming || busy;
@@ -257,10 +320,13 @@ function setupScreenStream() {
 
   async function releaseConnection(serial, message) {
     if (!serial || serial !== connection) return;
+    closingConnection = true;
     connection = null;
     status.textContent = message;
     clearCapture();
     await serial.close().catch(() => {});
+    closingConnection = false;
+    refreshControls();
   }
 
   async function renderFrame(currentCapture) {
@@ -272,7 +338,7 @@ function setupScreenStream() {
         drawOutput();
         if (streaming) {
           const frame = encodeFrame(context.getImageData(0, 0, output.width, output.height).data);
-          inFlight = serial.request(frame.command, frame.bytes);
+          inFlight = serial.sendFrame(frame.command, frame.bytes);
           try {
             await inFlight;
           } finally {
@@ -318,22 +384,25 @@ function setupScreenStream() {
   }
 
   connect.addEventListener("click", () => runAction(async () => {
-    let serial;
+    let port;
     try {
-      const port = await navigator.serial.requestPort();
-      status.textContent = "Connecting to the board…";
-      await port.open({ baudRate, bufferSize: 65536 });
-      serial = new ScreenSerial(port, error => releaseConnection(serial, error.message));
-      const { width, height } = await serial.getDisplaySize();
-      connection = serial;
-      output.width = width;
-      output.height = height;
-      get("Dimensions").textContent = width + " × " + height;
-      status.textContent = "USB connected. Choose a screen, window or tab.";
+      port = await navigator.serial.requestPort();
     } catch (error) {
-      if (serial) await serial.close().catch(() => {});
-      if (error.name !== "NotFoundError") throw error;
+      if (error.name === "NotFoundError") return;
+      throw error;
     }
+    status.textContent = "Connecting to the board…";
+    const { serial, width, height } = await ScreenSerial.connect(port,
+      (closedSerial, error) => releaseConnection(closedSerial, error.message));
+    connection = serial;
+    if (serial.readError) {
+      await releaseConnection(serial, serial.readError.message);
+      return;
+    }
+    output.width = width;
+    output.height = height;
+    get("Dimensions").textContent = width + " × " + height;
+    status.textContent = "USB connected. Choose a screen, window or tab.";
   }));
   disconnect.addEventListener("click", () => runAction(async () => {
     const serial = connection;

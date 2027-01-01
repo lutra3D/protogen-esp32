@@ -138,6 +138,8 @@ Ready-to-run API samples are in `test/http-files/*.http`.
 
 The browser preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud. The Wi-Fi dashboard remains available for regular controls.
 
+If the USB port closes as soon as you connect, close the uploader and any serial monitor, then reconnect the board. On Linux, older Chromium versions can misread a serial port left with `VMIN=0` after flashing. Update the browser or run `stty -F /dev/ttyUSB0 min 1 time 0` before connecting, substituting the board's actual serial device path.
+
 ## Animations
 
 Choose a GIF in File Manager. The browser converts it to a composited `.anim` file and uploads it to `/anims/`. Transparent pixels map to black. Detailed images can take more flash space than the original GIF. [Bundled omggif decoder](https://github.com/deanm/omggif)
