@@ -120,7 +120,7 @@ Ready-to-run API samples are in `test/http-files/*.http`.
    ```
 5. Monitor serial output:
    ```bash
-   pio device monitor -b 460800
+   pio device monitor -b 921600
    ```
 6. Connect to the AP and open `http://192.168.4.1`.
 
@@ -143,7 +143,7 @@ Flash the screen-streaming firmware, connect the ESP32 to the computer with a US
    - **Define custom cutout** lets you drag on the source preview or enter the area as percentages. Enable **Lock to 128 × 32 (4:1)** to constrain the selection.
 4. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
 
-The app preserves aspect ratio and sends 12-bit RGB444 frames at the configured panel dimensions. It packs two pixels into three bytes and uses run-length compression when it reduces the packet size. A detailed 128 × 32 frame takes 6,144 bytes before USB serial framing. Screen frames travel at 460800 baud. The ESP32 acknowledges each validated frame so the next one can arrive in the UART buffer while the current frame renders.
+The app preserves aspect ratio and sends 12-bit RGB444 frames at the configured panel dimensions. It packs two pixels into three bytes and uses run-length compression when it reduces the packet size. A detailed 128 × 32 frame takes 6,144 bytes before USB serial framing. Screen frames travel at 921600 baud. The ESP32 acknowledges each validated frame so the next one can arrive in the UART buffer while the current frame renders.
 
 Use the RGB444 firmware and Screen Sharing app from the same revision. The RGB444 wire format uses protocol version 2.
 

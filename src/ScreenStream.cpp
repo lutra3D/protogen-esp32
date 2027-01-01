@@ -8,7 +8,8 @@
 
 namespace
 {
-constexpr unsigned long baudRate = 460800;
+constexpr unsigned long baudRate = 921600;
+constexpr uint8_t rxFifoThreshold = 64;
 constexpr uint32_t frameTimeoutMs = 2500;
 constexpr size_t replyLineCapacity = 48;
 constexpr size_t usbPacketSize = 64;
@@ -28,6 +29,8 @@ void ScreenStream::begin()
   // The UART can receive the next packet while packet_ is used for rendering.
   if (packet_) serial_.setRxBufferSize(capacity_ + 128);
   serial_.begin(baudRate);
+  // Leave room in the hardware FIFO for bytes arriving before the ISR runs.
+  serial_.setRxFIFOFull(rxFifoThreshold);
   if (!packet_) serial_.println(F("[E] Could not allocate the USB screen buffer"));
 }
 
