@@ -20,7 +20,7 @@ class TestPort {
     this.writes = 0;
     this.replaceReadable();
     this.writable = new WritableStream({
-      write: () => this.onWrite(this, this.writes++)
+      write: bytes => this.onWrite(this, this.writes++, bytes)
     });
   }
 
@@ -106,4 +106,24 @@ test("retries a frame when a read error drops its acknowledgment", async () => {
   assert.equal(port.writes, 3);
   assert.equal(port.opens, 1);
   await serial.close();
+});
+
+test("traces the exact bytes written and received during the handshake", async () => {
+  const sent = [];
+  const received = [
+    new Uint8Array([0, 0xff, 10]),
+    new TextEncoder().encode("PROTO-SCREEN 1 0 INFO 32 16\n")
+  ];
+  const port = new TestPort((port, sequence, bytes) => {
+    sent.push(bytes);
+    for (const chunk of received) port.source.enqueue(chunk);
+  });
+  const events = [];
+  const { serial } = await ScreenSerial.connect(port, undefined, (message, bytes) => events.push({ message, bytes }));
+  await serial.close();
+
+  assert.deepEqual(events.filter(event => event.message.startsWith("TX")).map(event => event.bytes), sent);
+  assert.deepEqual(events.filter(event => event.message === "RX").map(event => event.bytes), received);
+  assert.ok(events.some(event => event.message === "Reply matched: PROTO-SCREEN 1 0 INFO 32 16"));
+  assert.ok(events.some(event => event.message === "Serial port closed"));
 });

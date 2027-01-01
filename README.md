@@ -138,6 +138,8 @@ Ready-to-run API samples are in `test/http-files/*.http`.
 
 The browser preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud. The Wi-Fi dashboard remains available for regular controls.
 
+To diagnose a handshake timeout, open **USB communication log** and enable **Record USB traffic** before clicking **Connect USB**. The log shows the port settings, the exact transmitted and received bytes in hexadecimal and ASCII, and any timeouts. Use **Copy log** to share the result. For a connection-only trace, stop recording before sharing a screen.
+
 If the USB port closes as soon as you connect, close the uploader and any serial monitor, then reconnect the board. On Linux, older Chromium versions can misread a serial port left with `VMIN=0` after flashing. Update the browser or run `stty -F /dev/ttyUSB0 min 1 time 0` before connecting, substituting the board's actual serial device path.
 
 Some USB serial drivers can reset the board when opening the port. The dashboard keeps the port open while it waits for the board to answer. If the board repeatedly resets on Linux, close the serial connection and run `stty -F /dev/ttyUSB0 -hupcl`, substituting the board's serial device path. [Espressif auto-reset documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html#automatic-bootloader)

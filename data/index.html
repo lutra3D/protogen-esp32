@@ -672,6 +672,33 @@
       padding: 6px;
     }
 
+    .screen-trace {
+      margin-top: 16px;
+    }
+
+    .screen-trace summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .screen-trace label {
+      margin-top: 12px;
+    }
+
+    .screen-trace textarea {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: inherit;
+      font: 0.875rem/1.5 monospace;
+      white-space: pre;
+      resize: vertical;
+    }
+
     #screenOutput {
       display: block;
       width: 100%;
@@ -876,6 +903,18 @@
         </div>
       </div>
       <div id="screenStatus" class="status" role="status"></div>
+      <details id="screenTrace" class="screen-trace" hidden>
+        <summary>USB communication log</summary>
+        <label><input id="screenTraceEnabled" type="checkbox"> Record USB traffic</label>
+        <p>Shows the bytes sent and received. Recording while streaming includes screen frames.</p>
+        <textarea id="screenTraceOutput" rows="10" readonly spellcheck="false"
+          aria-label="Recorded USB traffic" placeholder="No traffic recorded"></textarea>
+        <div class="row">
+          <button id="screenTraceCopy" class="secondary" type="button" disabled>Copy log</button>
+          <button id="screenTraceClear" class="secondary" type="button" disabled>Clear log</button>
+        </div>
+        <div id="screenTraceStatus" class="status" role="status"></div>
+      </details>
     </section>
 
     <section>

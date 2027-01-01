@@ -1,6 +1,7 @@
 const protocolVersion = 1;
 const baudRate = 460800;
 const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
+const commandNames = ["", "INFO", "RAW FRAME", "RLE FRAME", "STOP"];
 const frameInterval = 1000 / 15;
 
 function portClosed() {
@@ -58,30 +59,44 @@ export function encodeFrame(rgba) {
 }
 
 export class ScreenSerial {
-  static async connect(port, onDisconnect) {
+  static async connect(port, onDisconnect, trace = () => {}) {
+    const { usbVendorId, usbProductId } = port.getInfo?.() ?? {};
+    const usbId = usbVendorId !== undefined && usbProductId !== undefined
+      ? " (USB " + [usbVendorId, usbProductId].map(id => id.toString(16).padStart(4, "0")).join(":") + ")" : "";
+    trace("Opening serial port" + usbId + " at " + baudRate + " baud, 8N1, no flow control");
     // DTR and RTS can drive the ESP32 auto-reset circuit. Let the OS manage them
     // and retry the handshake on this open port if the board is still booting.
-    await port.open({ baudRate, bufferSize: 65536, flowControl: "none" });
+    let opened = false;
     let serial;
     try {
-      serial = new ScreenSerial(port);
+      await port.open({ baudRate, bufferSize: 65536, flowControl: "none" });
+      opened = true;
+      trace("Serial port opened");
+      serial = new ScreenSerial(port, trace);
       const displaySize = await serial.getDisplaySize();
       if (serial.readError) throw serial.readError;
       serial.onDisconnect = onDisconnect;
       return { serial, ...displaySize };
     } catch (error) {
-      if (serial) await serial.close().catch(() => {});
-      else await port.close().catch(() => {});
+      trace((opened ? "Handshake failed" : "Could not open serial port") + ": " + error.message);
+      if (serial) {
+        trace("Bytes received during handshake: " + serial.receivedBytes);
+        await serial.close().catch(() => {});
+      } else if (opened) {
+        await port.close().catch(() => {});
+      }
       throw error;
     }
   }
 
-  constructor(port) {
+  constructor(port, trace) {
     this.port = port;
+    this.trace = trace;
     const writable = port.writable;
     if (!writable) throw portClosed();
     this.writer = writable.getWriter();
     this.reader = null;
+    this.receivedBytes = 0;
     this.sequence = 0;
     this.pending = null;
     this.closing = false;
@@ -107,6 +122,7 @@ export class ScreenSerial {
         readError = undefined;
       } catch (error) {
         readError = error;
+        this.trace("RX stream error: " + error.name + ": " + error.message);
       } finally {
         this.reader = null;
         reader.releaseLock();
@@ -119,7 +135,12 @@ export class ScreenSerial {
     let line = "";
     while (!this.closing) {
       const { value, done } = await reader.read();
-      if (done) return;
+      if (done) {
+        if (!this.closing) this.trace("RX stream ended");
+        return;
+      }
+      this.receivedBytes += value.length;
+      this.trace("RX", value);
       const parts = decoder.decode(value, { stream: true }).split("\n");
       for (let i = 0; i < parts.length - 1; i++) {
         this.handleReply(line + parts[i]);
@@ -132,7 +153,12 @@ export class ScreenSerial {
   handleReply(line) {
     const pending = this.pending;
     const match = /^PROTO-SCREEN (\d+) (\d+) (INFO|OK|ERROR)(?: (\d+) (\d+))?$/.exec(line.trim());
-    if (!pending || !match || Number(match[2]) !== pending.sequence) return;
+    if (!match) return;
+    if (!pending || Number(match[2]) !== pending.sequence) {
+      this.trace("Ignored reply for another request: " + match[0]);
+      return;
+    }
+    this.trace("Reply matched: " + match[0]);
     if (Number(match[1]) !== protocolVersion) {
       pending.reject(new Error("The board and dashboard use different USB protocol versions."));
     } else if (pending.command === commands.info && match[3] === "INFO" && +match[4] > 0 && +match[5] > 0) {
@@ -149,13 +175,24 @@ export class ScreenSerial {
     if (this.closing) throw portClosed();
     const sequence = this.sequence++ & 255;
     const packet = makePacket(command, sequence, payload);
+    const label = commandNames[command] + " #" + sequence;
     let timer;
     const reply = new Promise((resolve, reject) => {
       this.pending = { command, sequence, resolve, reject };
-      timer = setTimeout(() => reject(new DOMException("The board did not reply.", "TimeoutError")), timeout);
+      timer = setTimeout(() => {
+        this.trace("Timeout waiting for " + label + " after " + timeout + " ms");
+        reject(new DOMException("The board did not reply.", "TimeoutError"));
+      }, timeout);
     });
     try {
-      const [, result] = await Promise.all([this.writer.write(packet), reply]);
+      this.trace("TX " + label, packet);
+      const writing = this.writer.write(packet).then(
+        () => this.trace("Serial write completed for " + label),
+        error => {
+          this.trace("Serial write failed for " + label + ": " + error.message);
+          throw error;
+        });
+      const [, result] = await Promise.all([writing, reply]);
       return result;
     } finally {
       clearTimeout(timer);
@@ -190,7 +227,84 @@ export class ScreenSerial {
     await Promise.allSettled([this.reader?.cancel(), this.writer.abort(), this.reading]);
     this.writer.releaseLock();
     await this.port.close();
+    this.trace("Serial port closed");
   }
+}
+
+function formatTraffic(bytes) {
+  const lines = [];
+  for (let offset = 0; offset < bytes.length; offset += 16) {
+    const chunk = bytes.subarray(offset, offset + 16);
+    const hex = Array.from(chunk, byte => byte.toString(16).padStart(2, "0")).join(" ");
+    const ascii = Array.from(chunk, byte => byte >= 32 && byte < 127 ? String.fromCharCode(byte) : ".").join("");
+    lines.push("  " + offset.toString(16).padStart(4, "0") + "  " + hex.padEnd(47) + "  |" + ascii + "|");
+  }
+  return lines.join("\n") + "\n";
+}
+
+function setupUsbTrace(get) {
+  const enabled = get("TraceEnabled");
+  const output = get("TraceOutput");
+  const copy = get("TraceCopy");
+  const clear = get("TraceClear");
+  const status = get("TraceStatus");
+  const limit = 2 * 1024 * 1024;
+  let started;
+  let rendered = 0;
+  let size = 0;
+  let timer;
+  const entries = [];
+
+  function render() {
+    clearTimeout(timer);
+    timer = undefined;
+    const following = output.scrollTop + output.clientHeight >= output.scrollHeight - 20;
+    output.value += entries.slice(rendered).join("");
+    rendered = entries.length;
+    copy.disabled = clear.disabled = !rendered;
+    if (following) output.scrollTop = output.scrollHeight;
+  }
+
+  function record(message, bytes) {
+    if (!enabled.checked) return;
+    const now = performance.now();
+    started ??= now;
+    const timestamp = "[" + ((now - started) / 1000).toFixed(3) + "s] ";
+    const entry = timestamp + message + (bytes ? " (" + bytes.length + " bytes)\n" + formatTraffic(bytes) : "\n");
+    if (size + entry.length > limit) {
+      entries.push(timestamp + "Recording stopped at the 2 MiB limit.\n");
+      enabled.checked = false;
+      enabled.disabled = true;
+      status.textContent = "Log limit reached. Copy the log, then clear it to start a new recording.";
+    } else {
+      entries.push(entry);
+      size += entry.length;
+    }
+    timer ??= setTimeout(render, 100);
+  }
+
+  copy.addEventListener("click", async () => {
+    render();
+    try {
+      await navigator.clipboard.writeText(output.value);
+      status.textContent = "USB log copied.";
+    } catch (error) {
+      output.focus();
+      output.select();
+      status.textContent = "Log selected. Use your keyboard shortcut to copy it.";
+    }
+  });
+  clear.addEventListener("click", () => {
+    entries.length = 0;
+    rendered = size = 0;
+    started = undefined;
+    output.value = "";
+    status.textContent = "";
+    enabled.disabled = false;
+    render();
+  });
+  get("Trace").hidden = false;
+  return record;
 }
 
 function setupScreenStream() {
@@ -219,6 +333,7 @@ function setupScreenStream() {
   const fields = ["CropX", "CropY", "CropWidth", "CropHeight"].map(get);
   const output = get("Output");
   const context = output.getContext("2d", { alpha: false, willReadFrequently: true });
+  const recordTraffic = setupUsbTrace(get);
 
   let connection = null;
   let capture = null;
@@ -387,7 +502,7 @@ function setupScreenStream() {
     }
     status.textContent = "Connecting to the board…";
     const { serial, width, height } = await ScreenSerial.connect(port,
-      (closedSerial, error) => releaseConnection(closedSerial, error.message));
+      (closedSerial, error) => releaseConnection(closedSerial, error.message), recordTraffic);
     connection = serial;
     if (serial.readError) {
       await releaseConnection(serial, serial.readError.message);
