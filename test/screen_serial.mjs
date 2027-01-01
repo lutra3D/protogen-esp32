@@ -1,7 +1,7 @@
 // node --test test/screen_serial.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScreenSerial } from "../data/screen-stream.js";
+import { ScreenSerial } from "../tools/screen-sharing/web/screen-serial.js";
 
 class TestPort {
   opens = 0;

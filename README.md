@@ -10,7 +10,6 @@ Project is firmware for **ESP32-based Protogens**. It is intended to be modular 
 The built-in web interface (served from `data/`) gives a quick control surface for:
 
 - 🎭 switching the active emotion/animation,
-- 🖥️ streaming a screen, window, or browser tab to the face display over USB,
 - 🎨 configuring emotions that combine a face animation with an ear color, gradient, or animation,
 - 💡 adjusting ear LED brightness,
 - 🌬️ controlling fan speed,
@@ -18,6 +17,8 @@ The built-in web interface (served from `data/`) gives a quick control surface f
 - 📁 managing files/emotion assets without reflashing firmware.
 
 The controls for emotions, hardware, and files are also exposed by HTTP endpoints for automation and external apps.
+
+The standalone [Screen Sharing app](#usb-screen-streaming) streams a screen, window, or browser tab to the face display over USB.
 
 ## ✨ Capabilities
 
@@ -125,24 +126,30 @@ Ready-to-run API samples are in `test/http-files/*.http`.
 
 ## USB screen streaming
 
-1. Flash the updated firmware. Connect the ESP32's USB serial port to the computer with a data cable and close any serial monitor using that port.
-2. From the project root on that computer, serve the dashboard locally. Screen sharing and Web Serial require a secure browser context, which desktop Chrome and Edge provide on localhost.
+Flash the screen-streaming firmware, connect the ESP32 to the computer with a USB data cable, and close any serial monitor using that port. The app runs on the computer sharing its screen and requires Python 3 and desktop Chrome or Edge.
+
+1. On Windows, double-click [Start Screen Sharing.cmd](tools/screen-sharing/Start%20Screen%20Sharing.cmd). On macOS, double-click [Start Screen Sharing.command](tools/screen-sharing/Start%20Screen%20Sharing.command). From any terminal with Python 3, run the launcher from the project root.
 
    ```bash
-   python3 -m http.server 8000 --bind 127.0.0.1 --directory data
+   python3 tools/screen-sharing/launch.py
    ```
 
-3. Open [USB mode](http://localhost:8000/?usb). Click **Connect USB** and select the board's serial port.
-4. Click **Choose screen** and pick a display, window, or browser tab. Use **Fit entire source** or pick **Use selected area** and drag on the preview to select a cutout. The face display preview shows the scaled result.
-5. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
+   The launcher serves the app at `http://127.0.0.1:8765/` and opens Chrome or Edge when it finds one. Keep the launcher window open while sharing. If the browser does not open, use the address printed in the window.
 
-The browser preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud. The Wi-Fi dashboard remains available for regular controls.
+2. Click **Connect USB** and select the board's serial port. Click **Choose screen** and pick a display, window, or browser tab.
+3. Use the face display preview to choose the framing.
+   - **Fit on display width** scales the source to the full display width and clips any vertical overflow at the center.
+   - **Fit display height** scales the source to the full display height and clips any horizontal overflow at the center.
+   - **Define custom cutout** lets you drag on the source preview or enter the area as percentages. Enable **Lock to 128 × 32 (4:1)** to constrain the selection.
+4. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
+
+The app preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud.
 
 To diagnose a handshake timeout, open **USB communication log** and enable **Record USB traffic** before clicking **Connect USB**. The log shows the port settings, the exact transmitted and received bytes in hexadecimal and ASCII, and any timeouts. Use **Copy log** to share the result. For a connection-only trace, stop recording before sharing a screen.
 
 If the log shows repeated **RX stream ended** entries and zero bytes received, close the uploader and any serial monitor. Older Chromium versions on Linux can misread an idle port after a tool such as pySerial leaves it configured with `VMIN=0`. Update Chrome or Edge, or run `stty -F /dev/ttyUSB0 min 1 time 0` before clicking **Connect USB**, substituting the board's actual serial device path. [Chromium serial fix](https://chromium-review.googlesource.com/c/chromium/src/+/8425442)
 
-Some USB serial drivers can reset the board when opening the port. The dashboard keeps the port open while it waits for the board to answer. If the board repeatedly resets on Linux, close the serial connection and run `stty -F /dev/ttyUSB0 -hupcl`, substituting the board's serial device path. [Espressif auto-reset documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html#automatic-bootloader)
+Some USB serial drivers can reset the board when opening the port. The app keeps the port open while it waits for the board to answer. If the board repeatedly resets on Linux, close the serial connection and run `stty -F /dev/ttyUSB0 -hupcl`, substituting the board's serial device path. [Espressif auto-reset documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html#automatic-bootloader)
 
 ## Animations
 

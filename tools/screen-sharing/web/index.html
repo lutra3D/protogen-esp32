@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Protogen Screen Sharing</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./screen-stream.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Protogen Screen Sharing</h1>
+      <p>Share a screen, window, or tab with the face display over USB.</p>
+    </header>
+
+    <section class="panel connection" aria-label="USB connection">
+      <div id="screenControls" class="actions" hidden>
+        <button id="screenConnect" type="button">Connect USB</button>
+        <button id="screenChoose" type="button" class="secondary" disabled>Choose screen</button>
+        <button id="screenDisconnect" type="button" class="secondary" disabled>Disconnect</button>
+      </div>
+      <p id="screenStatus" role="status">Loading screen sharing…</p>
+    </section>
+
+    <section id="screenEmpty" class="panel empty">
+      <h2>Source preview</h2>
+      <p>Choose a screen, window, or tab to preview it here.</p>
+    </section>
+
+    <section id="screenPreview" class="workspace" aria-label="Screen preview and framing" hidden>
+      <div class="panel">
+        <h2>Source preview</h2>
+        <div id="screenSource" class="source">
+          <video id="screenVideo" muted playsinline aria-label="Shared source preview"></video>
+          <div id="screenCrop" class="crop" hidden></div>
+        </div>
+      </div>
+
+      <div class="panel framing">
+        <h2>Face display <span id="screenDimensions"></span></h2>
+        <canvas id="screenOutput" aria-label="Face display preview"></canvas>
+
+        <label for="screenFit">Framing</label>
+        <select id="screenFit">
+          <option value="width">Fit on display width</option>
+          <option value="height">Fit display height</option>
+          <option value="crop">Define custom cutout</option>
+        </select>
+
+        <div id="screenCropControls" hidden>
+          <p>Drag on the source preview to draw the cutout.</p>
+          <label class="checkbox"><input id="screenLockRatio" type="checkbox"> Lock to 128 × 32 (4:1)</label>
+          <div class="crop-fields">
+            <label>Left (%) <input id="screenCropX" type="number" min="0" max="100" step="0.1" value="0"></label>
+            <label>Top (%) <input id="screenCropY" type="number" min="0" max="100" step="0.1" value="0"></label>
+            <label>Width (%) <input id="screenCropWidth" type="number" min="0.1" max="100" step="0.1" value="100"></label>
+            <label>Height (%) <input id="screenCropHeight" type="number" min="0.1" max="100" step="0.1" value="100"></label>
+          </div>
+          <button id="screenResetCrop" class="secondary" type="button">Reset cutout</button>
+        </div>
+
+        <div class="actions">
+          <button id="screenStart" type="button">Start streaming</button>
+          <button id="screenStop" class="secondary" type="button">Stop sharing</button>
+        </div>
+      </div>
+    </section>
+
+    <details id="screenTrace" class="panel trace" hidden>
+      <summary>USB communication log</summary>
+      <label class="checkbox"><input id="screenTraceEnabled" type="checkbox"> Record USB traffic</label>
+      <p>Recording while streaming includes screen frames.</p>
+      <textarea id="screenTraceOutput" rows="10" readonly spellcheck="false"
+        aria-label="Recorded USB traffic" placeholder="No traffic recorded"></textarea>
+      <div class="actions">
+        <button id="screenTraceCopy" class="secondary" type="button" disabled>Copy log</button>
+        <button id="screenTraceClear" class="secondary" type="button" disabled>Clear log</button>
+      </div>
+      <p id="screenTraceStatus" role="status"></p>
+    </details>
+  </main>
+</body>
+</html>
