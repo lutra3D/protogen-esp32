@@ -65,7 +65,9 @@ def main():
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
 
-    handler = partial(AppHandler, directory=Path(__file__).resolve().parent / "web")
+    # Python 3.8's HTTP handler expects a string when translating directory URLs.
+    web_root = Path(__file__).resolve().parent / "web"
+    handler = partial(AppHandler, directory=str(web_root))
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     except OSError as error:
