@@ -625,6 +625,64 @@
       word-break: break-word;
     }
 
+    #screenStream button:disabled {
+      cursor: default;
+      opacity: 0.55;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .screen-source {
+      position: relative;
+      overflow: hidden;
+      max-width: 640px;
+      margin-top: 12px;
+      border-radius: 10px;
+    }
+
+    .screen-source video {
+      display: block;
+      width: 100%;
+    }
+
+    .screen-source.is-cropping {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .screen-crop {
+      position: absolute;
+      box-sizing: border-box;
+      border: 2px solid white;
+      box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+    }
+
+    .screen-crop-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      max-width: 640px;
+      margin: 8px 0;
+    }
+
+    .screen-crop-fields input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 6px;
+    }
+
+    #screenOutput {
+      display: block;
+      width: 100%;
+      max-width: 384px;
+      height: auto;
+      margin-top: 6px;
+      background: black;
+      image-rendering: pixelated;
+      border-radius: 6px;
+    }
+
     @media (max-width: 640px) {
       .page {
         margin: 24px auto 32px;
@@ -774,6 +832,52 @@
       <div id="emotionStatus" class="status"></div>
     </section>
 
+    <section id="screenStream" aria-labelledby="screenHeading">
+      <h2 id="screenHeading">USB Screen Stream</h2>
+      <div id="screenSetup" class="status" hidden>
+        Screen capture and USB need a secure page. Run this command from the project directory on
+        this computer, then <a href="http://localhost:8000/?usb">open USB mode on localhost</a> in Chrome or Edge.
+        <br><code>python3 -m http.server 8000 --bind 127.0.0.1 --directory data</code>
+      </div>
+      <div id="screenControls" hidden>
+        <div class="row">
+          <button id="screenConnect" type="button">Connect USB</button>
+          <button id="screenDisconnect" class="secondary" type="button" disabled>Disconnect</button>
+          <button id="screenChoose" class="secondary" type="button" disabled>Choose screen</button>
+        </div>
+        <div id="screenPreview" hidden>
+          <div class="row">
+            <label for="screenFit">Frame area</label>
+            <select id="screenFit">
+              <option value="fit">Fit entire source</option>
+              <option value="crop">Use selected area</option>
+            </select>
+          </div>
+          <div id="screenSource" class="screen-source">
+            <video id="screenVideo" muted playsinline aria-label="Shared source preview"></video>
+            <div id="screenCrop" class="screen-crop" hidden></div>
+          </div>
+          <div id="screenCropControls" hidden>
+            <p>Drag on the source preview or enter the area as percentages.</p>
+            <div class="screen-crop-fields">
+              <label>Left (%) <input id="screenCropX" type="number" min="0" max="99" step="0.1" value="0"></label>
+              <label>Top (%) <input id="screenCropY" type="number" min="0" max="99" step="0.1" value="0"></label>
+              <label>Width (%) <input id="screenCropWidth" type="number" min="1" max="100" step="0.1" value="100"></label>
+              <label>Height (%) <input id="screenCropHeight" type="number" min="1" max="100" step="0.1" value="100"></label>
+            </div>
+          </div>
+          <div class="row">
+            <button id="screenStart" type="button">Start streaming</button>
+            <button id="screenStop" class="secondary" type="button">Stop sharing</button>
+          </div>
+          <p>Face display <span id="screenDimensions" class="value"></span>
+            <canvas id="screenOutput" aria-label="Scaled face display preview"></canvas>
+          </p>
+        </div>
+      </div>
+      <div id="screenStatus" class="status" role="status"></div>
+    </section>
+
     <section>
       <h2>File Manager</h2>
      
@@ -874,8 +978,16 @@
 
   <script src="/omggif.js"></script>
   <script src="/animation.js"></script>
+  <script type="module" src="/screen-stream.js"></script>
   <script>
     (function () {
+      if (new URLSearchParams(location.search).has("usb")) {
+        document.querySelectorAll("main > section:not(#screenStream)").forEach(function (section) {
+          section.hidden = true;
+        });
+        return;
+      }
+
       function $(id) { return document.getElementById(id); }
       function setText(node, text) { node.textContent = text; }
       function clamp(value, min, max) { return Math.min(Math.max(value, min), max); }

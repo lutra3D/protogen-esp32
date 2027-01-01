@@ -10,13 +10,14 @@ Project is firmware for **ESP32-based Protogens**. It is intended to be modular 
 The built-in web interface (served from `data/`) gives a quick control surface for:
 
 - 🎭 switching the active emotion/animation,
+- 🖥️ streaming a screen, window, or browser tab to the face display over USB,
 - 🎨 configuring emotions that combine a face animation with an ear color, gradient, or animation,
 - 💡 adjusting ear LED brightness,
 - 🌬️ controlling fan speed,
 - 📊 viewing basic device status and diagnostics,
 - 📁 managing files/emotion assets without reflashing firmware.
 
-The same functionality is also exposed by HTTP endpoints for automation and external apps.
+The controls for emotions, hardware, and files are also exposed by HTTP endpoints for automation and external apps.
 
 ## ✨ Capabilities
 
@@ -118,9 +119,24 @@ Ready-to-run API samples are in `test/http-files/*.http`.
    ```
 5. Monitor serial output:
    ```bash
-   pio device monitor -b 115200
+   pio device monitor -b 460800
    ```
 6. Connect to the AP and open `http://192.168.4.1`.
+
+## USB screen streaming
+
+1. Flash the updated firmware. Connect the ESP32's USB serial port to the computer with a data cable and close any serial monitor using that port.
+2. From the project root on that computer, serve the dashboard locally. Screen sharing and Web Serial require a secure browser context, which desktop Chrome and Edge provide on localhost.
+
+   ```bash
+   python3 -m http.server 8000 --bind 127.0.0.1 --directory data
+   ```
+
+3. Open [USB mode](http://localhost:8000/?usb). Click **Connect USB** and select the board's serial port.
+4. Click **Choose screen** and pick a display, window, or browser tab. Use **Fit entire source** or pick **Use selected area** and drag on the preview to select a cutout. The face display preview shows the scaled result.
+5. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
+
+The browser preserves aspect ratio, sends 8-bit RGB frames at the configured panel dimensions, and applies run-length compression when it reduces the packet size. Screen frames travel over USB at 460800 baud. The Wi-Fi dashboard remains available for regular controls.
 
 ## Animations
 

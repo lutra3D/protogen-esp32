@@ -4,7 +4,7 @@
 
 NeopixelFaceDisplay::NeopixelFaceDisplay(uint8_t leftPin, uint8_t rightPin, uint16_t panelWidth, uint16_t panelHeight,
                                            LedBrightnessController &brightnessController)
-    : AnimationFaceDisplay(),
+    : AnimationFaceDisplay(2 * panelWidth, panelHeight),
       leftPin_(leftPin),
       rightPin_(rightPin),
       panelWidth_(panelWidth),

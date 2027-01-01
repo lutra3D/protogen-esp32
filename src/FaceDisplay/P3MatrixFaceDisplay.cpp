@@ -1,7 +1,7 @@
 #include "P3MatrixFaceDisplay.hpp"
 
 P3MatrixFaceDisplay::P3MatrixFaceDisplay(int panelResX, int panelResY, int panelChainLength)
-    : AnimationFaceDisplay(),
+    : AnimationFaceDisplay(panelResX * panelChainLength, panelResY),
       display_(nullptr),
       colorBlue_(0),
       colorBlack_(0),

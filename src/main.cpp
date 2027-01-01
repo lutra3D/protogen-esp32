@@ -10,6 +10,7 @@
 #include "Configuration/Fan/FanConfig.hpp"
 #include "FanController.hpp"
 #include "SettingsStorage.hpp"
+#include "ScreenStream.hpp"
 #include "TiltController.hpp"
 #include "SystemPowerController.hpp"
 #include "WebServerManager.hpp"
@@ -29,6 +30,7 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #error "No valid face display configuration found. Please define either Neopixel or HUB75 display parameters in config.hpp."
 #endif
 
+ScreenStream screenStream(Serial, faceDisplay);
 EmotionState emotionState;
 FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
@@ -51,7 +53,7 @@ DisplayManager displayManager(PIN_SDA, PIN_SCL, emotionState, fanController, led
 BLEController bleController(emotionState, capabilityManager, earController);
 
 void setup() {
-  Serial.begin(115200);
+  screenStream.begin();
 
   tiltController.begin();
   systemPowerController.begin();
@@ -97,7 +99,8 @@ void setup() {
 void loop() {
   webServerManager.loop();
   tiltController.update();
-  faceDisplay.playEmotion(emotionState.getCurrentEmotion());
+  if (!screenStream.update())
+    faceDisplay.playEmotion(emotionState.getCurrentEmotion());
   earController.update();
   displayManager.update();
 }
