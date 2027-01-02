@@ -1,6 +1,7 @@
 #ifndef DISPLAY_MANAGER_HPP
 #define DISPLAY_MANAGER_HPP
 
+#include "StreamingListener.hpp"
 #include <Adafruit_GFX.h>
 #include <Adafruit_SH1106.h>
 #include <Arduino.h>
@@ -10,16 +11,18 @@
 #include "FanController.hpp"
 #include "SystemPowerController.hpp"
 
-class DisplayManager {
+class DisplayManager : public StreamingListener {
 public:
   DisplayManager(uint8_t sdaPin, uint8_t sclPin, EmotionState &emotionState,
                  FanController &fanController, LedBrightnessController &brightnessController,
                  SystemPowerController &systemPowerController);
 
   void begin();
+  void onStreamingChanged(bool active) override;
   void update();
 
 private:
+  bool streaming_ = false;
     void renderStatus();
     void DrawIconLine(const uint8_t lineOffsetPx, const uint8_t iconSize, const uint8_t textOffsetLeft);
     String formatEarInfo() const;

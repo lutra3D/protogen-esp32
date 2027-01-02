@@ -1,9 +1,10 @@
 #ifndef LED_BRIGHTNESS_CONTROLLER_HPP
 #define LED_BRIGHTNESS_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include "Model/LedBrightness.hpp"
 
-class LedBrightnessController {
+class LedBrightnessController : public StreamingListener {
 public:
   LedBrightnessController();
 

@@ -1,10 +1,11 @@
 #ifndef SYSTEM_POWER_CONTROLLER_HPP
 #define SYSTEM_POWER_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include <Arduino.h>
 #include <Wire.h>
 
-class SystemPowerController {
+class SystemPowerController : public StreamingListener {
 public:
   explicit SystemPowerController(uint8_t sdaPin, uint8_t sclPin);
 

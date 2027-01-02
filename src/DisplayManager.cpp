@@ -65,7 +65,21 @@ void DisplayManager::begin() {
   display_.display();
 }
 
+void DisplayManager::onStreamingChanged(bool active) {
+  streaming_ = active;
+  if (!active) return;
+
+  constexpr char message[] = "Streaming...";
+  constexpr int textWidth = (sizeof(message) - 1) * 6;
+  display_.clearDisplay();
+  display_.setTextSize(1);
+  display_.setCursor((display_.width() - textWidth) / 2, (display_.height() - 8) / 2);
+  display_.print(message);
+  display_.display();
+}
+
 void DisplayManager::update() {
+  if (streaming_) return;
   renderStatus();
   display_.display();
 }

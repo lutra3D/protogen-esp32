@@ -30,7 +30,6 @@ P3MatrixFaceDisplay faceDisplay(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
 #error "No valid face display configuration found. Please define either Neopixel or HUB75 display parameters in config.hpp."
 #endif
 
-ScreenStream screenStream(Serial, faceDisplay);
 EmotionState emotionState;
 FanController fanController = FanConfig::createController();
 EarController earController(ledBrightnessController);
@@ -51,6 +50,16 @@ WebServerManager webServerManager(emotionState, fanController, earController, le
                                   ALLOW_ALL_FILE_CHANGES);
 DisplayManager displayManager(PIN_SDA, PIN_SCL, emotionState, fanController, ledBrightnessController, systemPowerController);
 BLEController bleController(emotionState, capabilityManager, earController);
+
+void onStreamingChanged(bool active)
+{
+  StreamingListener *const listeners[] = {
+      &earController, &displayManager, &fanController, &ledBrightnessController,
+      &tiltController, &systemPowerController, &bleController};
+  for (auto *listener : listeners) listener->onStreamingChanged(active);
+}
+
+ScreenStream screenStream(Serial, faceDisplay, onStreamingChanged);
 
 void setup() {
   screenStream.begin();

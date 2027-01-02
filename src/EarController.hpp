@@ -1,6 +1,7 @@
 #ifndef EAR_CONTROLLER_HPP
 #define EAR_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -11,7 +12,7 @@
 #include "Model/Ear.hpp"
 #include "Model/EmotionDefinition.hpp"
 
-class EarController {
+class EarController : public StreamingListener {
 public:
   // The NeoPixel library stores the RGB buffer's byte count in a uint16_t.
   static constexpr uint16_t maxLedsPerOutput = UINT16_MAX / 3;
@@ -26,9 +27,11 @@ public:
   void setGradient(Gradient gradient);
   void setPicture(const Picture &picture);
   void applyEmotionEarGraphic(const EmotionDefinition *emotion);
+  void onStreamingChanged(bool active) override;
   void update();
 
 private:
+  bool streaming_ = false;
   class DisplayOutput;
 
   std::vector<std::unique_ptr<DisplayOutput>> displays_;

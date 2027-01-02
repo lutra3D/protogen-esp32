@@ -28,6 +28,13 @@ public:
     return true;
   }
 
+  void clear()
+  {
+    if (!ready_) return;
+    pixels_.clear();
+    pixels_.show();
+  }
+
   void drawStatic(const Ear &ear, uint8_t brightness)
   {
     if (!ready_)
@@ -209,8 +216,23 @@ void EarController::applyEmotionEarGraphic(const EmotionDefinition *emotion)
   earChanged_ = true;
 }
 
+void EarController::onStreamingChanged(bool active)
+{
+  streaming_ = active;
+  if (active)
+  {
+    player_.reset();
+    for (const auto &display : displays_) display->clear();
+  }
+  else
+  {
+    const std::lock_guard<std::mutex> lock(earMutex_);
+    earChanged_ = true;
+  }
+}
+
 void EarController::update() {
-  if (displays_.empty()) return;
+  if (streaming_ || displays_.empty()) return;
 
   const uint8_t brightness = brightnessController_.getBrightness();
   const bool brightnessChanged = brightness != lastBrightness_;

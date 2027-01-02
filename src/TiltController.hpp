@@ -1,6 +1,7 @@
 #ifndef TILT_CONTROLLER_HPP
 #define TILT_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include <Arduino.h>
 #include <MPU6050_tockn.h>
 #include <Wire.h>
@@ -11,7 +12,7 @@
 
 class EarController;
 
-class TiltController {
+class TiltController : public StreamingListener {
 public:
   TiltController(EmotionState &emotionState, EarController &earController, uint8_t sdaPin, uint8_t sclPin);
 

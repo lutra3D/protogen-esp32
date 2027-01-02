@@ -1,9 +1,10 @@
 #ifndef FAN_CONTROLLER_HPP
 #define FAN_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include "Model/Fan.hpp"
 
-class FanController {
+class FanController : public StreamingListener {
 public:
   FanController(Fan *const *fans, size_t count) : fans_(fans), count_(count) {}
   void begin();

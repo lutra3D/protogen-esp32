@@ -1,6 +1,7 @@
 #ifndef BLE_CONTROLLER_HPP
 #define BLE_CONTROLLER_HPP
 
+#include "StreamingListener.hpp"
 #include "NimBLEDevice.h"
 #include "FileManager.hpp"
 #include "EmotionState.hpp"
@@ -10,8 +11,7 @@
 #include <Arduino.h>
 #include <string>
 
-class BLEController 
-{
+class BLEController : public StreamingListener {
     public:
         BLEController(EmotionState &emotionState, CapabilityManager &capabilityManager, EarController &earController);
         bool begin(const std::string &deviceName);

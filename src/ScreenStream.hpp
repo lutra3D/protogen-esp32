@@ -8,7 +8,8 @@ class AnimationFaceDisplay;
 class ScreenStream
 {
 public:
-  ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display);
+  using StateChanged = void (*)(bool active);
+  ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display, StateChanged onStateChanged);
   void begin();
 
   // Returns whether the face is still showing USB input.
@@ -26,5 +27,6 @@ private:
   size_t received_ = 0;
   uint32_t lastFrameAt_ = 0;
   bool discarding_ = true;
+  StateChanged onStateChanged_;
   bool active_ = false;
 };

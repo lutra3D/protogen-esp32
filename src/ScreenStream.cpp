@@ -15,8 +15,8 @@ constexpr size_t replyLineCapacity = 48;
 constexpr size_t usbPacketSize = 64;
 }
 
-ScreenStream::ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display)
-    : serial_(serial), display_(display)
+ScreenStream::ScreenStream(HardwareSerial &serial, AnimationFaceDisplay &display, StateChanged onStateChanged)
+    : serial_(serial), display_(display), onStateChanged_(onStateChanged)
 {
 }
 
@@ -103,7 +103,11 @@ void ScreenStream::handlePacket()
   sendReply(sequence, "OK");
   display_.showScreenFrame(payload, command == ScreenPacket::RleFrame);
   lastFrameAt_ = millis();
-  active_ = true;
+  if (!active_)
+  {
+    active_ = true;
+    onStateChanged_(true);
+  }
 }
 
 void ScreenStream::sendReply(unsigned sequence, const char *result)
@@ -124,4 +128,5 @@ void ScreenStream::stop()
   if (!active_) return;
   active_ = false;
   display_.endScreenStream();
+  onStateChanged_(false);
 }
