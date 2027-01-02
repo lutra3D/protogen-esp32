@@ -8,7 +8,7 @@
 
 namespace
 {
-constexpr unsigned long baudRate = 1000000;
+constexpr unsigned long baudRate = 1500000;
 constexpr uint8_t rxFifoThreshold = 64;
 constexpr uint32_t frameTimeoutMs = 2500;
 constexpr size_t replyLineCapacity = 48;

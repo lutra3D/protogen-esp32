@@ -1,5 +1,5 @@
 const protocolVersion = 2;
-const baudRate = 1000000;
+const baudRate = 1500000;
 export const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
 const commandNames = ["", "INFO", "RAW FRAME", "RLE FRAME", "STOP"];
 const receiveRetryDelays = [0, 50, 100, 200, 400, 800];
