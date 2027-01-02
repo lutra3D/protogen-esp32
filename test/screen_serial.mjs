@@ -14,7 +14,7 @@ class TestPort {
   }
 
   async open({ baudRate, flowControl }) {
-    assert.equal(baudRate, 1500000);
+    assert.equal(baudRate, 921600);
     assert.equal(flowControl, "none");
     this.opens++;
     this.writes = 0;
