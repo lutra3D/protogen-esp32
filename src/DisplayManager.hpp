@@ -9,6 +9,7 @@
 #include "EmotionState.hpp"
 #include "FanController.hpp"
 #include "SystemPowerController.hpp"
+#include "StreamingState.hpp"
 
 class DisplayManager {
 public:
@@ -17,6 +18,7 @@ public:
                  SystemPowerController &systemPowerController);
 
   void begin();
+  void onStreamingStateChanged(StreamingState state);
   void update();
 
 private:
@@ -33,6 +35,7 @@ private:
     LedBrightnessController &brightnessController_;
     SystemPowerController &systemPowerController_;
     Adafruit_SH1106 display_;
+    bool streaming_ = false;
 };
 
 #endif // DISPLAY_MANAGER_HPP

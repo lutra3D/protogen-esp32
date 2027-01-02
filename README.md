@@ -143,9 +143,11 @@ Flash the screen-streaming firmware, connect the ESP32 to the computer with a US
    - **Define custom cutout** lets you drag on the source preview or enter the area as percentages. Enable **Lock to 128 × 32 (4:1)** to constrain the selection.
 4. Click **Start streaming**. **Stop streaming** ends screen sharing and returns the face to its current emotion. The face also returns to its emotion after 2.5 seconds without a valid frame.
 
-The app preserves aspect ratio and sends 12-bit RGB444 frames at the configured panel dimensions. It packs two pixels into three bytes and uses run-length compression when it reduces the packet size. A detailed 128 × 32 frame takes 6,144 bytes before USB serial framing. Screen frames travel at 921600 baud. The ESP32 acknowledges each validated frame so the next one can arrive in the UART buffer while the current frame renders.
+The app preserves aspect ratio and sends 12-bit RGB444 frames at the configured panel dimensions. It packs two pixels into three bytes and uses run-length compression when it reduces the packet size. A detailed 128 × 32 frame takes 6,144 bytes before USB serial framing. Screen frames travel at 921600 baud.
 
-Use the RGB444 firmware and Screen Sharing app from the same revision. The RGB444 wire format uses protocol version 2.
+This experimental stream uses protocol version 3. Use the firmware and Screen Sharing app from the same revision. The board replies to the initial display-size query. The app paces frame writes by their serial wire time and sends each frame once. The ESP32 starts rendering as soon as a complete valid frame is ready. It queues up to ten waiting frames and drops the oldest waiting frame when the queue is full. Ten full 128 × 32 frames can use about 60 KiB of heap for queued pixel data. The queue allocates payloads as needed and drops a frame if memory is unavailable. The stop command clears pending frames.
+
+While streaming, the ear LEDs go blank and the OLED shows **Streaming...** in place of its live status. They resume their normal displays when sharing stops or the stream times out.
 
 To diagnose a handshake timeout, open **USB communication log** and enable **Record USB traffic** before clicking **Connect USB**. The log shows the port settings, the exact transmitted and received bytes in hexadecimal and ASCII, and any timeouts. Use **Copy log** to share the result. For a connection-only trace, stop recording before sharing a screen.
 

@@ -120,6 +120,13 @@ public:
     pixels_.show();
   }
 
+  void blank()
+  {
+    if (!ready_) return;
+    pixels_.clear();
+    pixels_.show();
+  }
+
   void releaseSamples()
   {
     samples_.reset();
@@ -209,8 +216,30 @@ void EarController::applyEmotionEarGraphic(const EmotionDefinition *emotion)
   earChanged_ = true;
 }
 
+void EarController::onStreamingStateChanged(StreamingState state)
+{
+  const bool active = state == StreamingState::Active;
+  if (streaming_ == active) return;
+  streaming_ = active;
+  if (streaming_)
+  {
+    player_.reset();
+    animationVisible_ = false;
+    for (const auto &display : displays_)
+    {
+      display->releaseSamples();
+      display->blank();
+    }
+  }
+  else
+  {
+    const std::lock_guard<std::mutex> lock(earMutex_);
+    earChanged_ = true;
+  }
+}
+
 void EarController::update() {
-  if (displays_.empty()) return;
+  if (streaming_ || displays_.empty()) return;
 
   const uint8_t brightness = brightnessController_.getBrightness();
   const bool brightnessChanged = brightness != lastBrightness_;

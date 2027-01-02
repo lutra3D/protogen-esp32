@@ -26,7 +26,7 @@ void ScreenStream::begin()
   capacity_ = ScreenPacket::encodedCapacity(
       ScreenPacket::packedFrameSize(pixels) + ScreenPacket::headerSize + ScreenPacket::checksumSize);
   packet_.reset(new (std::nothrow) uint8_t[capacity_]);
-  // The UART can receive the next packet while packet_ is used for rendering.
+  // The UART buffers incoming bytes until its receive task runs.
   if (packet_) serial_.setRxBufferSize(capacity_ + 128);
   serial_.begin(baudRate);
   // Leave room in the hardware FIFO for bytes arriving before the ISR runs.
@@ -34,29 +34,56 @@ void ScreenStream::begin()
   if (!packet_) serial_.println(F("[E] Could not allocate the USB screen buffer"));
 }
 
-bool ScreenStream::update()
+void ScreenStream::startReceiving()
 {
-  if (!packet_) return false;
+  if (packet_) serial_.onReceive([this] { readPackets(); });
+}
 
-  for (int available = serial_.available(); available > 0; --available)
+void ScreenStream::addStateListener(std::function<void(StreamingState)> listener)
+{
+  stateListeners_.push_back(std::move(listener));
+}
+
+void ScreenStream::readPackets()
+{
+  uint8_t bytes[128];
+  while (const size_t size = serial_.read(bytes, sizeof(bytes)))
   {
-    const int byte = serial_.read();
-    if (byte < 0) break;
-    if (byte == 0)
+    for (size_t i = 0; i < size; ++i)
     {
-      if (!discarding_ && received_) handlePacket();
-      received_ = 0;
-      discarding_ = false;
-    }
-    else if (!discarding_)
-    {
-      if (received_ == capacity_) discarding_ = true;
-      else packet_[received_++] = byte;
+      const uint8_t byte = bytes[i];
+      if (byte == 0)
+      {
+        if (!discarding_ && received_) handlePacket();
+        received_ = 0;
+        discarding_ = false;
+      }
+      else if (!discarding_)
+      {
+        if (received_ == capacity_) discarding_ = true;
+        else packet_[received_++] = byte;
+      }
     }
   }
+}
 
-  if (active_ && millis() - lastFrameAt_ >= frameTimeoutMs) stop();
-  return active_;
+bool ScreenStream::update()
+{
+  // Service the queue immediately, with a bound so the main loop can update
+  // the other hardware even if frames keep arriving during rendering.
+  for (size_t i = 0; i < ScreenFrameQueue::capacity; ++i)
+  {
+    bool stopPending;
+    auto frame = frames_.take(stopPending);
+    if (stopPending) stop();
+    if (!frame.pixels) break;
+    setState(StreamingState::Active);
+    display_.showScreenFrame(frame.pixels.get(), frame.runLengthEncoded);
+    lastFrameAt_ = millis();
+  }
+
+  if (state_ == StreamingState::Active && millis() - lastFrameAt_ >= frameTimeoutMs) stop();
+  return state_ == StreamingState::Active;
 }
 
 void ScreenStream::handlePacket()
@@ -85,25 +112,14 @@ void ScreenStream::handlePacket()
 
   if (command == ScreenPacket::Stop && payloadSize == 0)
   {
-    stop();
-    sendReply(sequence, "OK");
+    frames_.stop();
     return;
   }
 
   const uint8_t *payload = packet + ScreenPacket::headerSize;
   const size_t pixels = size_t(display_.width()) * display_.height();
-  if (!display_.displayReady() || !ScreenPacket::validFrame(command, payload, payloadSize, pixels))
-  {
-    sendReply(sequence, "ERROR");
-    return;
-  }
-
-  // Acknowledge the validated packet so the host can send one more frame
-  // into the UART receive buffer while this frame is drawn from packet_.
-  sendReply(sequence, "OK");
-  display_.showScreenFrame(payload, command == ScreenPacket::RleFrame);
-  lastFrameAt_ = millis();
-  active_ = true;
+  if (display_.displayReady() && ScreenPacket::validFrame(command, payload, payloadSize, pixels))
+    frames_.push(payload, payloadSize, command == ScreenPacket::RleFrame);
 }
 
 void ScreenStream::sendReply(unsigned sequence, const char *result)
@@ -119,9 +135,16 @@ void ScreenStream::sendReply(unsigned sequence, const char *result)
   serial_.write(reply, length + usbPacketSize);
 }
 
+void ScreenStream::setState(StreamingState state)
+{
+  if (state_ == state) return;
+  state_ = state;
+  for (const auto &listener : stateListeners_) listener(state);
+}
+
 void ScreenStream::stop()
 {
-  if (!active_) return;
-  active_ = false;
+  if (state_ == StreamingState::Finished) return;
   display_.endScreenStream();
+  setState(StreamingState::Finished);
 }

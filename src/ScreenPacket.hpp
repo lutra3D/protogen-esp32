@@ -6,7 +6,7 @@
 
 namespace ScreenPacket
 {
-constexpr uint8_t version = 2;
+constexpr uint8_t version = 3;
 enum Command : uint8_t { Info = 1, RawFrame, RleFrame, Stop };
 constexpr size_t headerSize = 5; // "PS", version, command, sequence
 constexpr size_t checksumSize = 2;

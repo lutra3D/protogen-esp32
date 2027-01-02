@@ -10,6 +10,7 @@
 #include "LedBrightnessController.hpp"
 #include "Model/Ear.hpp"
 #include "Model/EmotionDefinition.hpp"
+#include "StreamingState.hpp"
 
 class EarController {
 public:
@@ -26,6 +27,7 @@ public:
   void setGradient(Gradient gradient);
   void setPicture(const Picture &picture);
   void applyEmotionEarGraphic(const EmotionDefinition *emotion);
+  void onStreamingStateChanged(StreamingState state);
   void update();
 
 private:
@@ -39,6 +41,7 @@ private:
   AnimationPlayer player_;
   uint8_t lastBrightness_ = 0;
   bool animationVisible_ = false;
+  bool streaming_ = false;
   LedBrightnessController &brightnessController_;
 };
 

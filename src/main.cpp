@@ -94,6 +94,9 @@ void setup() {
     }
 
   Serial.println(F("[I] Init done"));
+  screenStream.addStateListener([](StreamingState state) { earController.onStreamingStateChanged(state); });
+  screenStream.addStateListener([](StreamingState state) { displayManager.onStreamingStateChanged(state); });
+  screenStream.startReceiving();
 }
 
 void loop() {

@@ -1,4 +1,4 @@
-import { commands, encodeFrame, ScreenSerial } from "./screen-serial.js";
+import { encodeFrame, ScreenSerial } from "./screen-serial.js";
 import { cropFromDrag, fitCropRatio, framePlacement, updateCropField, wholeSource } from "./framing.js";
 
 const frameInterval = 1000 / 15;
@@ -211,13 +211,13 @@ function setupScreenStream() {
     refreshControls();
   }
 
-  async function releaseConnection(serial, message) {
+  async function releaseConnection(serial, message, drain = false) {
     if (!serial || serial !== connection) return;
     closingConnection = true;
     connection = null;
     status.textContent = message;
     clearCapture();
-    await serial.close().catch(() => {});
+    await serial.close(drain).catch(() => {});
     closingConnection = false;
     refreshControls();
   }
@@ -255,7 +255,7 @@ function setupScreenStream() {
     try {
       if (wasStreaming) {
         await inFlight;
-        if (serial === connection) await serial.request(commands.stop);
+        if (serial === connection) await serial.sendStop();
       }
       if (serial === connection) status.textContent = message;
     } catch (error) {
@@ -300,7 +300,7 @@ function setupScreenStream() {
   disconnect.addEventListener("click", () => runAction(async () => {
     const serial = connection;
     await stopCapture("USB connected.");
-    await releaseConnection(serial, "USB disconnected.");
+    await releaseConnection(serial, "USB disconnected.", true);
   }));
   choose.addEventListener("click", () => runAction(async () => {
     const serial = connection;

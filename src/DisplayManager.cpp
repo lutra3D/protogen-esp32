@@ -65,7 +65,27 @@ void DisplayManager::begin() {
   display_.display();
 }
 
+void DisplayManager::onStreamingStateChanged(StreamingState state)
+{
+  const bool active = state == StreamingState::Active;
+  if (streaming_ == active) return;
+  streaming_ = active;
+  if (!streaming_) return;
+
+  const auto *message = F("Streaming...");
+  int16_t x, y;
+  uint16_t width, height;
+  display_.clearDisplay();
+  display_.setTextSize(1);
+  display_.getTextBounds(message, 0, 0, &x, &y, &width, &height);
+  display_.setCursor((display_.width() - int(width)) / 2 - x,
+                     (display_.height() - int(height)) / 2 - y);
+  display_.print(message);
+  display_.display();
+}
+
 void DisplayManager::update() {
+  if (streaming_) return;
   renderStatus();
   display_.display();
 }

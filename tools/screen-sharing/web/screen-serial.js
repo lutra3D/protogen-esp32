@@ -1,4 +1,4 @@
-const protocolVersion = 2;
+const protocolVersion = 3;
 const baudRate = 921600;
 export const commands = { info: 1, raw: 2, rle: 3, stop: 4 };
 const commandNames = ["", "INFO", "RAW FRAME", "RLE FRAME", "STOP"];
@@ -181,7 +181,7 @@ export class ScreenSerial {
 
   handleReply(line) {
     const pending = this.pending;
-    const match = /^PROTO-SCREEN (\d+) (\d+) (INFO|OK|ERROR)(?: (\d+) (\d+))?$/.exec(line.trim());
+    const match = /^PROTO-SCREEN (\d+) (\d+) (INFO|ERROR)(?: (\d+) (\d+))?$/.exec(line.trim());
     if (!match) return;
     if (!pending || Number(match[2]) !== pending.sequence) {
       this.trace("Ignored reply for another request: " + match[0]);
@@ -190,38 +190,41 @@ export class ScreenSerial {
     this.trace("Reply matched: " + match[0]);
     if (Number(match[1]) !== protocolVersion) {
       pending.reject(new Error("The board and dashboard use different USB protocol versions."));
-    } else if (pending.command === commands.info && match[3] === "INFO" && +match[4] > 0 && +match[5] > 0) {
+    } else if (match[3] === "INFO" && +match[4] > 0 && +match[5] > 0) {
       pending.resolve({ width: Number(match[4]), height: Number(match[5]) });
-    } else if (pending.command !== commands.info && match[3] === "OK") {
-      pending.resolve();
     } else {
       pending.reject(new Error("The board rejected the USB request."));
     }
   }
 
-  async request(command, payload = new Uint8Array(0), timeout = 1500) {
+  async writePacket(command, sequence, packet) {
     if (this.readError) throw this.readError;
     if (this.closing) throw portClosed();
-    const sequence = this.sequence++ & 255;
-    const packet = makePacket(command, sequence, payload);
     const label = commandNames[command] + " #" + sequence;
+    this.trace("TX " + label, packet);
+    try {
+      await this.writer.write(packet);
+      this.trace("Serial write completed for " + label);
+    } catch (error) {
+      this.trace("Serial write failed for " + label + ": " + error.message);
+      throw error;
+    }
+  }
+
+  async requestDisplaySize() {
+    const sequence = this.sequence++ & 255;
+    const packet = makePacket(commands.info, sequence, new Uint8Array(0));
+    const timeout = 1200;
     let timer;
     const reply = new Promise((resolve, reject) => {
-      this.pending = { command, sequence, resolve, reject };
+      this.pending = { sequence, resolve, reject };
       timer = setTimeout(() => {
-        this.trace("Timeout waiting for " + label + " after " + timeout + " ms");
+        this.trace("Timeout waiting for INFO #" + sequence + " after " + timeout + " ms");
         reject(new DOMException("The board did not reply.", "TimeoutError"));
       }, timeout);
     });
     try {
-      this.trace("TX " + label, packet);
-      const writing = this.writer.write(packet).then(
-        () => this.trace("Serial write completed for " + label),
-        error => {
-          this.trace("Serial write failed for " + label + ": " + error.message);
-          throw error;
-        });
-      const [, result] = await Promise.all([writing, reply]);
+      const [, result] = await Promise.all([this.writePacket(commands.info, sequence, packet), reply]);
       return result;
     } finally {
       clearTimeout(timer);
@@ -230,30 +233,38 @@ export class ScreenSerial {
   }
 
   async sendFrame(command, payload) {
-    try {
-      await this.request(command, payload);
-    } catch (error) {
-      if (error.name !== "TimeoutError" || this.closing) throw error;
-      await this.request(command, payload);
-    }
+    const sequence = this.sequence++ & 255;
+    const packet = makePacket(command, sequence, payload);
+    const started = performance.now();
+    await this.writePacket(command, sequence, packet);
+    // Web Serial can accept a write before the UART has transmitted it.
+    // Pace frames by their 8N1 wire time to keep the host queue from growing.
+    const delay = packet.length * 10_000 / baudRate - (performance.now() - started);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, Math.ceil(delay)));
+  }
+
+  async sendStop() {
+    const sequence = this.sequence++ & 255;
+    await this.writePacket(commands.stop, sequence, makePacket(commands.stop, sequence, new Uint8Array(0)));
   }
 
   async getDisplaySize() {
     // Some USB-to-serial adapters reset the board when the port opens.
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
-        return await this.request(commands.info, undefined, 1200);
+        return await this.requestDisplaySize();
       } catch (error) {
         if (error.name !== "TimeoutError" || this.readError) throw error;
       }
     }
-    throw new Error("No response from the board. Select its USB serial port and check that RGB444 screen-streaming firmware is installed.");
+    throw new Error("No response from the board. Select its USB serial port and check that experimental screen-streaming firmware is installed.");
   }
 
-  async close() {
+  async close(drain = false) {
     this.closing = true;
     this.pending?.reject(new Error("USB connection closed."));
-    await Promise.allSettled([this.reader?.cancel(), this.writer.abort(), this.reading]);
+    const writing = drain ? this.writer.close() : this.writer.abort();
+    await Promise.allSettled([this.reader?.cancel(), writing, this.reading]);
     this.writer.releaseLock();
     await this.port.close();
     this.trace("Serial port closed");

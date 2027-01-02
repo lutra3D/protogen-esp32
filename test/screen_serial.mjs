@@ -1,7 +1,7 @@
 // node --test test/screen_serial.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { commands, encodeFrame, ScreenSerial } from "../tools/screen-sharing/web/screen-serial.js";
+import { commands, encodeFrame, makePacket, ScreenSerial } from "../tools/screen-sharing/web/screen-serial.js";
 
 class TestPort {
   opens = 0;
@@ -35,7 +35,7 @@ class TestPort {
     else previous?.close();
   }
 
-  reply(sequence, reply, version = 2) {
+  reply(sequence, reply, version = 3) {
     const line = "\nPROTO-SCREEN " + version + " " + sequence + " " + reply + "\n";
     this.source.enqueue(new TextEncoder().encode(line + " ".repeat(64)));
   }
@@ -117,24 +117,33 @@ test("reports a stopped stream after the board is unplugged", async () => {
   await serial.close();
 });
 
-test("retries a frame when a read error drops its acknowledgment", async () => {
-  const port = new TestPort((port, sequence) => {
+test("sends frames and stop once each without waiting for replies", async () => {
+  const packets = [];
+  const port = new TestPort((port, sequence, bytes) => {
     if (sequence === 0) port.reply(sequence, "INFO 32 16");
-    else if (sequence === 1) port.replaceReadable(new DOMException("Framing error", "FramingError"));
-    else port.reply(sequence, "OK");
+    else packets.push(bytes);
   });
   const { serial } = await ScreenSerial.connect(port, () => assert.fail("unexpected disconnect"));
-  await serial.sendFrame(2, new Uint8Array(32 * 16));
-  assert.equal(port.writes, 3);
+  const raw = new Uint8Array(32 * 16 * 3 / 2);
+  const rle = Uint8Array.of(255, 0xab, 0xc0, 255, 0xab, 0xc0, 2, 0xab, 0xc0);
+  await serial.sendFrame(commands.raw, raw);
+  await serial.sendFrame(commands.rle, rle);
+  await serial.sendStop();
+  assert.deepEqual(packets, [
+    makePacket(commands.raw, 1, raw),
+    makePacket(commands.rle, 2, rle),
+    makePacket(commands.stop, 3, new Uint8Array(0))
+  ]);
+  assert.equal(port.writes, 4);
   assert.equal(port.opens, 1);
-  await serial.close();
+  await serial.close(true);
 });
 
 test("traces the exact bytes written and received during the handshake", async () => {
   const sent = [];
   const received = [
     new Uint8Array([0, 0xff, 10]),
-    new TextEncoder().encode("PROTO-SCREEN 2 0 INFO 32 16\n")
+    new TextEncoder().encode("PROTO-SCREEN 3 0 INFO 32 16\n")
   ];
   const port = new TestPort((port, sequence, bytes) => {
     sent.push(bytes);
@@ -146,12 +155,12 @@ test("traces the exact bytes written and received during the handshake", async (
 
   assert.deepEqual(events.filter(event => event.message.startsWith("TX")).map(event => event.bytes), sent);
   assert.deepEqual(events.filter(event => event.message === "RX").map(event => event.bytes), received);
-  assert.ok(events.some(event => event.message === "Reply matched: PROTO-SCREEN 2 0 INFO 32 16"));
+  assert.ok(events.some(event => event.message === "Reply matched: PROTO-SCREEN 3 0 INFO 32 16"));
   assert.ok(events.some(event => event.message === "Serial port closed"));
 });
 
 test("rejects a reply for the previous protocol version", async () => {
-  const port = new TestPort((port, sequence) => port.reply(sequence, "INFO 128 32", 1));
+  const port = new TestPort((port, sequence) => port.reply(sequence, "INFO 128 32", 2));
   await assert.rejects(ScreenSerial.connect(port), /different USB protocol versions/);
   assert.equal(port.closes, 1);
 });
